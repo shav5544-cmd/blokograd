@@ -752,7 +752,7 @@ function hudUpdate(){const st=G.hearts+'|'+G.got+'|'+G.killed+'|'+G.combo;if(st!
 
 /* ----- бой ----- */
 function showQuiz(on){document.getElementById('quiz').hidden=!on;document.getElementById('g3').classList.toggle('quizon',on)}
-function startFight(t){G.state='quiz';G.target=t;G.keys={};G.joy=null;const p=G.p;p.vx=p.vz=0;p.face=Math.atan2(t.x-p.x,t.z-p.z);if(!t.chest)t.face=Math.atan2(p.x-t.x,p.z-t.z);
+function startFight(t){if(G.vr&&!t.chest){const dx=t.x-G.p.x,dz=t.z-G.p.z,l=Math.hypot(dx,dz)||1;for(let k=10;k>=0;k--){const nx=G.p.x+dx/l*(1.2+k*.12),nz=G.p.z+dz/l*(1.2+k*.12),xi=Math.floor(nx),zi=Math.floor(nz);if(xi>1&&zi>1&&xi<SX-2&&zi<SZ-2&&!G.lavaC[xi*SZ+zi]&&!G.waterC[xi*SZ+zi]&&G.H[xi*SZ+zi]>0&&Math.abs(groundY(nx,nz)-G.p.y)<=1.5){t.x=nx;t.z=nz;t.tx=nx;t.tz=nz;t.y=groundY(nx,nz);break}}}G.state='quiz';G.target=t;G.keys={};G.joy=null;const p=G.p;p.vx=p.vz=0;p.face=Math.atan2(t.x-p.x,t.z-p.z);if(!t.chest)t.face=Math.atan2(p.x-t.x,p.z-t.z);
  G.yaw=lerpA(G.yaw,p.face+Math.PI+.5,1);SFX.click();showQuiz(true);
  cur={press:d=>{if(G.busy||G.input.length>=3)return;SFX.click();G.input+=d;gq()},back:()=>{if(G.busy)return;G.input=G.input.slice(0,-1);gq()},ok:gAnswer};ask()}
 function ask(){G.input='';G.busy=false;petHintClear();const r=G.retry.find(x=>x.n<=0);G.retry.forEach(x=>x.n--);
@@ -903,7 +903,7 @@ function screenSave(){stopGame();cur=null;const code=btoa(unescape(encodeURIComp
 
 /* ===================== VR (Meta Quest) ===================== */
 function vrCanvasPlane(w,h,cw,ch){const c=document.createElement('canvas');c.width=cw;c.height=ch;const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;
- const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.renderOrder=10;m.userData.cv=c;m.userData.tex=t;return m}
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=10;m.userData.cv=c;m.userData.tex=t;return m}
 function vrWrap(g,text,x,y,maxW,lh,maxLines){const words=String(text).split(/\s+/);let line='',n=0;for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){g.fillText(line,x,y+n*lh);n++;line=w;if(n>=(maxLines||9))return n}else line=t}if(line){g.fillText(line,x,y+n*lh);n++}return n}
 function vrSetup(R,sc){
  const rig=new THREE.Group();sc.add(rig);rig.add(G.cam);G.rig=rig;R.xr.enabled=true;
@@ -914,7 +914,7 @@ function vrSetup(R,sc){
  keys.forEach((d,k)=>{const c=document.createElement('canvas');c.width=128;c.height=96;const g=c.getContext('2d');
   g.fillStyle=d==='ok'?'#43a047':d==='del'?'#d84343':'#6b7085';g.fillRect(0,0,128,96);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,86,128,10);g.fillRect(118,0,10,96);
   g.fillStyle='#fff';g.font='bold 56px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(d==='del'?'⌫':d==='ok'?'✔':d,64,46);
-  const t=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.BoxGeometry(.15,.11,.03),new THREE.MeshBasicMaterial({map:t}));
+  const t=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.BoxGeometry(.15,.11,.03),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=11;
   m.position.set(((k%3)-1)*.17,-.05-Math.floor(k/3)*.13,0);m.userData.d=d;P.add(m);G.vrBtns.push(m)});
  // сообщение
  const msg=vrCanvasPlane(1.1,.2,1024,190);msg.visible=false;rig.add(msg);G.vrMsg=msg;
@@ -967,7 +967,7 @@ function vrDrawPanel(){const c=G.vrTxt.userData.cv,g=c.getContext('2d'),W=c.widt
  G.vrTxt.userData.tex.needsUpdate=true}
 function vrDrawHud(){const gr=G.vrGrip.find(x=>x.userData.hud.visible);if(!gr)return;const h=gr.userData.hud,c=h.userData.cv,g=c.getContext('2d');g.clearRect(0,0,512,256);g.fillStyle='rgba(17,19,27,.88)';g.fillRect(0,0,512,256);
  g.font='bold 44px Rubik, sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillStyle='#ff4d5e';g.fillText('♥'.repeat(G.hearts),20,50);g.fillStyle='#555';g.fillText('♥'.repeat(5-G.hearts),20+G.hearts*30,50);
- g.fillStyle='#7ff3ff';g.font='bold 36px Rubik, sans-serif';g.fillText('💎 +'+G.got,280,50);g.fillStyle='#fff';g.fillText('⚔ '+G.killed+'/'+G.total,20,120);
+ g.fillStyle='#7ff3ff';g.font='bold 36px Rubik, sans-serif';g.fillText('💎 +'+G.got,280,50);g.fillStyle='#fff';g.fillText('⚔ '+G.killed+'/'+G.total,20,120);g.fillStyle='#ffd23f';g.fillText('🎁 '+G.chests.filter(c=>c.open).length+'/'+G.chests.length,200,120);
  g.save();g.translate(430,170);g.rotate(G.cmpAng||0);g.fillStyle='#ffd23f';g.beginPath();g.moveTo(0,-50);g.lineTo(32,26);g.lineTo(-32,26);g.closePath();g.fill();g.restore();
  g.fillStyle='#ffd23f';g.font='bold 30px Rubik, sans-serif';g.fillText(G.cmpT||'',20,200);if(S.potions)g.fillText('🧪 '+S.potions+' (кнопка B)',20,240);h.userData.tex.needsUpdate=true}
 function vrFrame(dt){const p=G.p;G.rig.position.set(p.x,p.y,p.z);G.hero.grp.visible=false;
