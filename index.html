@@ -272,9 +272,9 @@ let cur=null; // текущий обработчик ввода
 let modalBtn=null;
 const sessionStart=Date.now();let reminded=false;
 function toast(t){const d=document.createElement('div');d.className='toast';d.innerHTML=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
-function modal(html,btns){if(G&&G.vr&&G.xrSession){try{G.xrSession.end()}catch(e){}}closeModal();const ov=document.createElement('div');ov.className='ov';ov.id='ov';ov.innerHTML=`<div class="panel modal">${html}<div class="btns"></div></div>`;const bx=ov.querySelector('.btns');
- btns.forEach((b,i)=>{const e=document.createElement('button');e.className='btn '+(b.cls||'');e.innerHTML=b.t;e.onclick=()=>{SFX.click();closeModal();b.f&&b.f()};bx.appendChild(e);if(i===0)modalBtn=e});document.body.appendChild(ov);fillSprites(ov)}
-function closeModal(){const o=document.getElementById('ov');if(o)o.remove();modalBtn=null}
+function modal(html,btns){if(G&&G.vr)btns=btns.map(b=>b.f===screenMap?Object.assign({},b,{t:'🏝 Острова',f:vrIslands}):b);closeModal();const ov=document.createElement('div');ov.className='ov';ov.id='ov';ov.innerHTML=`<div class="panel modal">${html}<div class="btns"></div></div>`;const bx=ov.querySelector('.btns');
+ btns.forEach((b,i)=>{const e=document.createElement('button');e.className='btn '+(b.cls||'');e.innerHTML=b.t;e.onclick=()=>{SFX.click();closeModal();b.f&&b.f()};bx.appendChild(e);if(i===0)modalBtn=e});document.body.appendChild(ov);fillSprites(ov);if(G&&G.vr)vrModal(html,btns)}
+function closeModal(){vrDlgClose();const o=document.getElementById('ov');if(o)o.remove();modalBtn=null}
 function topbar(){return`<div class="top"><div class="who"><div data-spr="hero" data-sc="3"></div><div><div style="font-weight:900;font-size:18px">${esc(S.name)}</div><div style="font-size:13px;color:#c7cbe0">Освоено: ${masteredCount()} / 55</div></div></div>
  <div class="chip c">💎 ${S.crystals}</div><div class="chip f">🔥 ${S.streak} дн.</div><button class="iconbtn" id="snd">${S.sound?'🔊':'🔇'}</button></div>`}
 function bindTop(){const s=document.getElementById('snd');if(s)s.onclick=()=>{S.sound=!S.sound;save();s.textContent=S.sound?'🔊':'🔇'}}
@@ -555,7 +555,7 @@ function buildHero(skin,swordK){const L=c=>new THREE.MeshLambertMaterial({color:
  return{grp,head,armL,armR,legL,legR,sword}}
 
 function startLevel(i,fromNet){try{return startLevel0(i,fromNet)}catch(e){console.error(e);stopGame();modal(`<h2>Ой, ошибка 😕</h2><p>Не удалось загрузить остров.</p><p style="font-size:12px;color:#c7cbe0">${esc(String(e&&e.message||e))}</p>`,[{t:'Попробовать снова',f:()=>startLevel(i,true)},{t:'На карту',cls:'grey',f:screenMap}])}}
-function startLevel0(i,fromNet){stopGame();closeModal();if(!fromNet&&NET&&NET.open)netSend({t:'start',i});
+function startLevel0(i,fromNet){stopGame(true);closeModal();if(!fromNet&&NET&&NET.open)netSend({t:'start',i});
  if(!window.THREE){modal('<h2>Не загрузилось</h2><p>Для 3D-мира нужен интернет. Проверь подключение и обнови страницу.</p>',[{t:'На карту',f:screenMap}]);return}
  const lv=LEVELS[i],bm=B3[lv.mob],w=genWorld(i);
  G=Object.assign(w,{i,lv,bm,state:'play',hearts:5,combo:0,got:0,killed:0,total:w.mobs.filter(m=>!m.guard).length,portalOpen:false,
@@ -575,7 +575,7 @@ function startLevel0(i,fromNet){stopGame();closeModal();if(!fromNet&&NET&&NET.op
  app.querySelectorAll('.pad2 .btn').forEach(b=>b.onclick=()=>{if(!cur)return;const d=b.dataset.d;if(d==='del')cur.back();else if(d==='ok')cur.ok();else cur.press(d)});
  const box=document.getElementById('g3');
  // three
- const R=new THREE.WebGLRenderer({antialias:!touch});R.setPixelRatio(Math.min(devicePixelRatio,touch?1.25:1.5));box.prepend(R.domElement);G.renderer=R;
+ const R=XR.R||new THREE.WebGLRenderer({antialias:!touch});if(!XR.R)R.setPixelRatio(Math.min(devicePixelRatio,touch?1.25:1.5));box.prepend(R.domElement);G.renderer=R;
  const sc=new THREE.Scene();G.scene=sc;const bg=new THREE.Color(bm.dark?lv.bg[0]:lv.bg[1]);sc.background=bg;sc.fog=new THREE.Fog(bg,bm.dark?14:30,bm.dark?42:80);
  G.cam=new THREE.PerspectiveCamera(65,1,.1,200);
  sc.add(new THREE.HemisphereLight(0xffffff,0x445566,bm.dark?.6:.8));const sun=new THREE.DirectionalLight(0xffffff,bm.dark?.35:.75);sun.position.set(30,50,20);sc.add(sun);
@@ -641,7 +641,10 @@ function startLevel0(i,fromNet){stopGame();closeModal();if(!fromNet&&NET&&NET.op
  document.getElementById('potb').addEventListener('pointerdown',e=>{e.preventDefault();usePotion()});document.getElementById('micb').addEventListener('click',e=>{e.preventDefault();voiceToggle()});micBtn();const jb=document.getElementById('jbtn');jb.addEventListener('pointerdown',e=>{e.preventDefault();if(G)G.jumpBuf=.2});
  G.onResize=()=>{if(!G||R.xr.isPresenting)return;const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);G.cam.aspect=w/h;G.cam.updateProjectionMatrix()};window.addEventListener('resize',G.onResize);G.onResize();
  G.lt=0;vrSetup(R,sc);R.setAnimationLoop(loop)}
-function stopGame(){if(G){G.dead=true;cancelAnimationFrame(G.raf);try{G.xrSession&&G.xrSession.end()}catch(e){}try{G.renderer&&G.renderer.setAnimationLoop(null)}catch(e){}if(G.onResize)window.removeEventListener('resize',G.onResize);if(G.renderer){try{G.renderer.dispose();G.renderer.forceContextLoss()}catch(e){}}}G=null;cur=null}
+function stopGame(keep){if(G){G.dead=true;cancelAnimationFrame(G.raf);const kv=keep&&G.vr&&G.xrSession;
+ if(kv){XR.R=G.renderer;XR.session=G.xrSession;XR.start=G.vrStart;XR.rem=G.vrRem;vrDlgClose0();try{G.renderer.setAnimationLoop(null)}catch(e){}}
+ else{XR.R=null;XR.session=null;try{G.xrSession&&G.xrSession.end()}catch(e){}try{G.renderer&&G.renderer.setAnimationLoop(null)}catch(e){}if(G.renderer){try{G.renderer.dispose();G.renderer.forceContextLoss()}catch(e){}}}
+ if(G.onResize)window.removeEventListener('resize',G.onResize)}G=null;cur=null}
 function drawPortal(){const g=G.portalCv.getContext('2d');for(let y=0;y<24;y++)for(let x=0;x<16;x++){const v=Math.sin(x*.7+G.t*4)+Math.cos(y*.5-G.t*3)+Math.random()*.6;
  g.fillStyle=G.portalOpen?(v>1?'#b5fff6':v>0?'#3fe0d0':'#1a8fa8'):(v>1?'#777':'#444');g.fillRect(x,y,1,1)}G.portalTex.needsUpdate=true;G.portalMesh.material.opacity=G.portalOpen?.9:.5}
 function groundY(x,z){const xi=Math.floor(x),zi=Math.floor(z);if(xi<0||zi<0||xi>=SX||zi>=SZ)return 7;return G.H[xi*SZ+zi]}
@@ -844,11 +847,7 @@ function screenShop(){stopGame();cur=null;const own=(id,cost)=>cost===0||S.owned
  <h2 class="sec" style="margin-top:18px">🧪 Зелья <small style="font-size:9px;color:#c7cbe0">в бою нажми 🧪 или Q — +1 сердце</small></h2><div class="shop">${potion}</div>
  <h2 class="sec" style="margin-top:18px">👕 Одежда</h2><div class="shop">${shirts}</div><h2 class="sec" style="margin-top:18px">🎩 Шапки</h2><div class="shop">${hats}</div>`;
  fillSprites();bindTop();document.getElementById('back').onclick=()=>{SFX.click();screenMap()};
- app.querySelectorAll('.item').forEach(e=>e.onclick=()=>{const id=e.dataset.id,cost=+e.dataset.cost,[type,val]=id.split(':');
-  if(type==='pet'&&val!=='none'){const p=petList().find(x=>x.k===val);if(!(S.stars[p.need]>0)){SFX.bad();toast('🔒 Сначала победи остров «'+p.lv.name+'»');return}}
-  if(type==='potion'){if(S.crystals<cost){SFX.bad();toast(`Не хватает: нужно ещё ${cost-S.crystals} 💎`);return}S.crystals-=cost;S.potions=(S.potions||0)+1;save();SFX.coin();toast('🧪 Зелье куплено!');screenShop();return}
-  if(!own(id,cost)){if(S.crystals<cost){SFX.bad();toast(`Не хватает кристаллов: нужно ещё ${cost-S.crystals} 💎`);return}S.crystals-=cost;S.owned.push(id);SFX.coin();toast('Куплено! 🎉')}else SFX.click();
-  if(type==='char')S.skin.char=val;else if(type==='shirt')S.skin.shirt=val;else if(type==='hat')S.skin.hat=val;else if(type==='sword')S.sword=val;else if(type==='pet')S.pet=val==='none'?null:val;save();screenShop()})}
+ app.querySelectorAll('.item').forEach(e=>e.onclick=()=>{const r=shopBuy(e.dataset.id,+e.dataset.cost);if(r.err){SFX.bad();toast(r.msg);return}if(r.msg)toast(r.msg);screenShop()})}
 
 /* ----- ДОСТИЖЕНИЯ ----- */
 function screenAch(){stopGame();cur=null;app.innerHTML=topbar()+`<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><button class="btn grey" id="back">← Карта</button><h2 class="sec" style="margin:0">Достижения</h2></div>
@@ -902,6 +901,63 @@ function screenSave(){stopGame();cur=null;const code=btoa(unescape(encodeURIComp
 
 
 /* ===================== VR (Meta Quest) ===================== */
+const XR={R:null,session:null};
+function vrBuildGrips(){G.vrGrip.forEach(gr=>{gr.clear();
+  const h=new THREE.Mesh(new THREE.BoxGeometry(.04,.04,.12),new THREE.MeshLambertMaterial({color:'#333'}));gr.add(h);
+  const sw=SWORDS.find(w=>w.k===(S.sword||'iron'))||SWORDS[0],sg=new THREE.Group();
+  const bl=new THREE.Mesh(new THREE.BoxGeometry(.03,.02,.7),new THREE.MeshLambertMaterial({color:sw.c,emissive:new THREE.Color(sw.k==='fire'||sw.k==='diamond'?sw.c:'#000'),emissiveIntensity:.5}));bl.position.z=-.42;sg.add(bl);
+  const gd=new THREE.Mesh(new THREE.BoxGeometry(.16,.03,.03),new THREE.MeshLambertMaterial({color:'#ffd23f'}));gd.position.z=-.07;sg.add(gd);gr.add(sg);gr.userData.sword=sg;
+  const hud=vrCanvasPlane(.18,.09,512,256);hud.position.set(0,.06,.03);hud.rotation.x=-.9;gr.add(hud);gr.userData.hud=hud});vrGripLook()}
+function vrGripLook(){if(!G||!G.vrGrip)return;G.vrGrip.forEach((gr,i)=>{const hand=G.vrCtrl[i]&&G.vrCtrl[i].userData.hand;if(!gr.userData.sword)return;gr.userData.sword.visible=hand!=='left';gr.userData.hud.visible=hand==='left'})}
+function vrTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;return t}
+function vrDlgMesh(W,H,tex,ro){const m=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=ro||12;return m}
+const VRC={gold:'#e0a91c',blue:'#2f8de4',grey:'#6b7085',red:'#d84343',purple:'#8a5cd6'};
+function vrDlgClose0(){if(G&&G.vrDlg){G.rig.remove(G.vrDlg.grp);G.vrDlg.grp.traverse(o=>{if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose();o.geometry.dispose()}});G.vrDlg=null}}
+function vrDlgClose(){vrDlgClose0();if(G&&G.state==='menu')G.state='play'}
+function vrDialog(o){if(!G||!G.vr)return;const keep=G.vrDlg&&o.keep?{p:G.vrDlg.grp.position.clone(),r:G.vrDlg.grp.rotation.y}:null;vrDlgClose0();
+ const grp=new THREE.Group(),hits=[];let y=0;const HH=o.tiles?.22:.42;
+ const head=vrDlgMesh(1.2,HH,vrTex(1200,Math.round(HH*1000),(g,w,h)=>{g.fillStyle='rgba(24,27,40,.95)';g.fillRect(0,0,w,h);g.strokeStyle='#11131b';g.lineWidth=10;g.strokeRect(5,5,w-10,h-10);
+  g.textAlign='center';g.textBaseline='top';g.fillStyle='#ffd23f';g.font='bold 56px Rubik, sans-serif';g.fillText(o.title||'',w/2,22);g.fillStyle='#fff';g.font='32px Rubik, sans-serif';let yy=96;(o.lines||[]).forEach(L=>{yy+=vrWrap(g,L,w/2,yy,w-80,40,4)*40+6})}));
+ head.position.y=y-HH/2;grp.add(head);y-=HH+.03;
+ if(o.tabs){const n=o.tabs.length,tw=1.2/n-.015;o.tabs.forEach((t,k)=>{const m=vrDlgMesh(tw,.08,vrTex(300,80,(g,w,h)=>{g.fillStyle=t.on?'#ffd23f':'#3c4263';g.fillRect(0,0,w,h);g.fillStyle=t.on?'#11131b':'#fff';g.font='bold 32px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t.t,w/2,h/2)}),13);
+  m.position.set(-.6+tw/2+k*(tw+.015),y-.04,0);m.userData.f=t.f;grp.add(m);hits.push(m)});y-=.11}
+ if(o.tiles){const cols=5,ts=.2,gap=.03;o.tiles.forEach((t,k)=>{const m=vrDlgMesh(ts,ts,vrTex(256,256,t.draw),13);m.position.set(-.46+(k%cols)*(ts+gap),y-ts/2-Math.floor(k/cols)*(ts+gap),0);m.userData.f=t.f;grp.add(m);hits.push(m)});y-=Math.ceil(o.tiles.length/cols)*(ts+gap)+.01}
+ (o.buttons||[]).forEach(b=>{const m=vrDlgMesh(.62,.09,vrTex(620,90,(g,w,h)=>{g.fillStyle=VRC[b.cls]||'#43a047';g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,h-8,w,8);g.fillStyle='#fff';g.font='bold 38px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(b.t,w/2,h/2)}),13);
+  m.position.set(0,y-.05,0);m.userData.f=b.f;grp.add(m);hits.push(m);y-=.11});
+ G.rig.add(grp);if(keep){grp.position.copy(keep.p);grp.rotation.y=keep.r}else vrPlaceFront(grp,1.0,.25);
+ G.vrDlg={grp,hits};if(G.state==='play')G.state='menu'}
+function vrModal(html,btns){const d=document.createElement('div');d.innerHTML=html;const h=d.querySelector('h2'),title=h?h.textContent:'';if(h)h.remove();d.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+ const lines=[];d.querySelectorAll('p,.bigstars').forEach(p=>p.textContent.split('\n').forEach(t=>{t=t.trim();if(t)lines.push(t)}));
+ vrDialog({title,lines,buttons:btns.map((b,k)=>({t:String(b.t).replace(/<[^>]+>/g,''),cls:b.cls,f:()=>{const bs=document.querySelectorAll('#ov .btns button');if(bs[k])bs[k].click()}}))})}
+function vrMenu(){vrDialog({title:'Меню',lines:['💎 '+S.crystals+' кристаллов · 🧪 '+(S.potions||0)+' зелий'],buttons:[{t:'▶ Продолжить',f:vrDlgClose},{t:'🛒 Магазин',cls:'purple',f:()=>vrShop('pet')},{t:'🏝 Острова',cls:'blue',f:vrIslands},{t:'🚪 Выйти из VR',cls:'grey',f:()=>{vrDlgClose();try{G.xrSession&&G.xrSession.end()}catch(e){}}}]})}
+function vrIslands(){const tiles=LEVELS.map((l,i)=>({draw:(g,w,h)=>{const lock=i>=S.unlocked;const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,l.bg[0]);gr.addColorStop(1,l.bg[1]);g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle=l.ground;g.fillRect(0,170,w,14);g.fillStyle=l.dirt;g.fillRect(0,184,w,72);const sp=draw(SPR[l.mob],l.boss?9:8);g.imageSmoothingEnabled=false;g.drawImage(sp,w/2-sp.width/2,168-sp.height);
+  if(lock){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,w,h)}g.textAlign='center';g.fillStyle='#fff';g.font='bold 24px Rubik, sans-serif';g.fillText(l.name,w/2,212);g.fillStyle='#ffd23f';g.font='bold 24px Rubik, sans-serif';g.fillText(lock?'🔒':(l.boss?'ВСЕ':'×'+l.t)+'  '+'★'.repeat(S.stars[i]||0),w/2,242)},
+  f:()=>{if(i>=S.unlocked){SFX.bad();return}vrDlgClose0();startLevel(i)}}));
+ vrDialog({title:'🏝 Выбери остров',tiles,buttons:G.state==='end'?[]:[{t:'✖ Закрыть',cls:'grey',f:vrDlgClose}]})}
+function shopBuy(id,cost){const[type,val]=id.split(':');const own=cost===0||S.owned.includes(id);
+ if(type==='pet'&&val!=='none'){const p=petList().find(x=>x.k===val);if(!(S.stars[p.need]>0))return{err:1,msg:'🔒 Сначала победи остров «'+p.lv.name+'»'}}
+ if(type==='potion'){if(S.crystals<cost)return{err:1,msg:`Не хватает: нужно ещё ${cost-S.crystals} 💎`};S.crystals-=cost;S.potions=(S.potions||0)+1;save();SFX.coin();return{msg:'🧪 Зелье куплено!'}}
+ let msg='Выбрано ✔';if(!own){if(S.crystals<cost)return{err:1,msg:`Не хватает кристаллов: нужно ещё ${cost-S.crystals} 💎`};S.crystals-=cost;S.owned.push(id);SFX.coin();msg='Куплено! 🎉'}else SFX.click();
+ if(type==='char')S.skin.char=val;else if(type==='shirt')S.skin.shirt=val;else if(type==='hat')S.skin.hat=val;else if(type==='sword')S.sword=val;else if(type==='pet')S.pet=val==='none'?null:val;save();return{msg,changed:1}}
+function vrApplyLook(){if(!G)return;const sc=G.scene,p=G.p;sc.remove(G.hero.grp);G.hero=buildHero();sc.add(G.hero.grp);
+ if(G.pet){sc.remove(G.pet);G.pet=null}if(S.pet&&SPR[S.pet]){G.pet=mobModel(S.pet,.7);G.pet.position.set(p.x+1,p.y,p.z);sc.add(G.pet)}
+ if(G.vrGrip)vrBuildGrips();netSend({t:'hello',name:S.name,skin:S.skin,sword:S.sword||'iron',pet:S.pet||null})}
+function vrShop(tab,msg){tab=tab||'pet';const T=[['pet','🐾 Питомцы'],['sword','⚔ Мечи'],['shirt','👕 Одежда'],['hat','🎩 Шапки'],['potion','🧪 Зелья']];
+ const own=(id,c)=>c===0||S.owned.includes(id);
+ const tile=(id,cost,on,name,lock,pv)=>({draw:(g,w,h)=>{g.fillStyle=on?'#4a4020':'#1b1e2b';g.fillRect(0,0,w,h);g.strokeStyle=on?'#ffd23f':'#11131b';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8);pv(g,w);
+  g.textAlign='center';g.fillStyle='#fff';g.font='bold 23px Rubik, sans-serif';g.fillText(name,w/2,204);g.fillStyle=lock?'#ff9a9a':on?'#ffd23f':own(id,cost)?'#7ed957':'#7ff3ff';g.font='bold 24px Rubik, sans-serif';
+  g.fillText(lock?'🔒 закрыт':on?'ВЫБРАНО':id.startsWith('potion')?'💎 '+cost:own(id,cost)?'ВЫБРАТЬ':'💎 '+cost,w/2,238)},
+  f:()=>{const r=shopBuy(id,cost);if(r.err)SFX.bad();vrPulse(.3,40);if(r.changed)vrApplyLook();vrShop(tab,r.msg)}});
+ const spr=(s,sc)=>(g,w)=>{const c=draw(s,sc);g.imageSmoothingEnabled=false;g.drawImage(c,w/2-c.width/2,Math.max(10,175-c.height))};
+ let tiles=[];
+ if(tab==='pet'){tiles=petList().map(p=>tile('pet:'+p.k,p.cost,S.pet===p.k,p.n,!(S.stars[p.need]>0),spr(SPR[p.k],p.k==='golem'?11:12)));tiles.push(tile('pet:none',0,!S.pet,'Без питомца',false,(g,w)=>{g.font='90px sans-serif';g.textAlign='center';g.fillText('🚫',w/2,140)}))}
+ if(tab==='sword')tiles=SWORDS.map(x=>tile('sword:'+x.k,x.cost,(S.sword||'iron')===x.k,x.n,false,(g,w)=>{g.fillStyle=x.c;g.fillRect(w/2-9,22,18,120);g.fillStyle='#ffd23f';g.fillRect(w/2-34,140,68,12);g.fillStyle='#6b4423';g.fillRect(w/2-7,152,14,26)}));
+ if(tab==='shirt')tiles=SHIRTS.map(x=>tile('shirt:'+x.c,x.cost,S.skin.shirt===x.c,x.n,false,spr(heroSpr({shirt:x.c,hat:S.skin.hat,char:S.skin.char}),9)));
+ if(tab==='hat')tiles=Object.entries(HATS).map(([k,h])=>tile('hat:'+k,h.cost,S.skin.hat===k,h.n,false,spr(heroSpr({shirt:S.skin.shirt,hat:k,char:S.skin.char}),9)));
+ if(tab==='potion')tiles=[tile('potion:1',25,false,'Зелье · есть '+(S.potions||0),false,(g,w)=>{g.font='100px sans-serif';g.textAlign='center';g.fillText('🧪',w/2,150)})];
+ vrDialog({keep:true,title:'🛒 Магазин   💎 '+S.crystals,lines:[msg||'Наведи луч на товар и нажми курок'],tabs:T.map(([k,t])=>({t,on:k===tab,f:()=>vrShop(k)})),tiles,buttons:[{t:'✖ Закрыть',cls:'grey',f:vrDlgClose}]})}
+
 function vrCanvasPlane(w,h,cw,ch){const c=document.createElement('canvas');c.width=cw;c.height=ch;const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;
  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=10;m.userData.cv=c;m.userData.tex=t;return m}
 function vrWrap(g,text,x,y,maxW,lh,maxLines){const words=String(text).split(/\s+/);let line='',n=0;for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){g.fillText(line,x,y+n*lh);n++;line=w;if(n>=(maxLines||9))return n}else line=t}if(line){g.fillText(line,x,y+n*lh);n++}return n}
@@ -921,23 +977,19 @@ function vrSetup(R,sc){
  // контроллеры
  G.vrCtrl=[];const ray=new THREE.Raycaster(),tm=new THREE.Matrix4();G.vrRay=ray;G.vrTm=tm;
  for(let i=0;i<2;i++){const c=R.xr.getController(i);rig.add(c);
-  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:'#ffd23f'}));line.scale.z=3;line.visible=false;c.add(line);c.userData.line=line;
-  c.addEventListener('connected',e=>{c.userData.src=e.data;c.userData.hand=e.data.handedness;const gr=G.vrGrip[i];if(gr){gr.userData.sword.visible=e.data.handedness!=='left';gr.userData.hud.visible=e.data.handedness==='left'}});
-  c.addEventListener('disconnected',()=>{c.userData.src=null});
-  c.addEventListener('selectstart',()=>vrSelect(c));G.vrCtrl.push(c)}
- G.vrGrip=[];for(let i=0;i<2;i++){const gr=R.xr.getControllerGrip(i);rig.add(gr);
-  const h=new THREE.Mesh(new THREE.BoxGeometry(.04,.04,.12),new THREE.MeshLambertMaterial({color:'#333'}));gr.add(h);
-  const sw=SWORDS.find(w=>w.k===(S.sword||'iron'))||SWORDS[0],sg=new THREE.Group();
-  const bl=new THREE.Mesh(new THREE.BoxGeometry(.03,.02,.7),new THREE.MeshLambertMaterial({color:sw.c,emissive:new THREE.Color(sw.k==='fire'||sw.k==='diamond'?sw.c:'#000'),emissiveIntensity:.5}));bl.position.z=-.42;sg.add(bl);
-  const gd=new THREE.Mesh(new THREE.BoxGeometry(.16,.03,.03),new THREE.MeshLambertMaterial({color:'#ffd23f'}));gd.position.z=-.07;sg.add(gd);sg.visible=false;gr.add(sg);gr.userData.sword=sg;
-  const hud=vrCanvasPlane(.18,.09,512,256);hud.position.set(0,.06,.03);hud.rotation.x=-.9;hud.visible=false;gr.add(hud);gr.userData.hud=hud;G.vrGrip.push(gr)}
+  if(!c.userData.line){const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:'#ffd23f'}));line.scale.z=3;line.visible=false;c.add(line);c.userData.line=line}
+  if(!c.userData.bound){c.userData.bound=1;c.addEventListener('connected',e=>{c.userData.src=e.data;c.userData.hand=e.data.handedness;vrGripLook()});
+   c.addEventListener('disconnected',()=>{c.userData.src=null});c.addEventListener('selectstart',()=>vrSelect(c))}
+  G.vrCtrl.push(c)}
+ G.vrGrip=[];for(let i=0;i<2;i++){const gr=R.xr.getControllerGrip(i);rig.add(gr);G.vrGrip.push(gr)}vrBuildGrips();
  G.vrHudT=0;G.vrTxtT=0;
  // кнопка входа
- const b=document.getElementById('vrb');if(b&&navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok&&G&&G.rig===rig)b.hidden=false}).catch(()=>{});b.onclick=()=>vrStart()}}
+ const b=document.getElementById('vrb');if(b&&navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok&&G&&G.rig===rig&&!G.vr)b.hidden=false}).catch(()=>{});b.onclick=()=>vrStart()}
+ if(XR.session&&XR.R===R){G.xrSession=XR.session;G.vr=true;G.vrStart=XR.start||Date.now();G.vrRem=XR.rem;G.banner=0;G.vrSnap=[0,0];G.vrBtnPrev={};G.rig.rotation.set(0,G.p.face+Math.PI,0);G.vrCtrl.forEach(c=>c.userData.line.visible=true);if(b)b.hidden=true;XR.R=null}}
 function vrStart(){if(!G||!navigator.xr||G.vr)return;navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']}).then(s=>{if(!G){s.end();return}
  G.xrSession=s;G.renderer.xr.setReferenceSpaceType('local-floor');G.renderer.xr.setSession(s);G.vr=true;G.vrStart=Date.now();G.vrRem=false;G.banner=0;G.vrSnap=[0,0];G.vrBtnPrev={};
- G.rig.rotation.set(0,G.p.face+Math.PI,0);G.vrCtrl.forEach(c=>c.userData.line.visible=true);s.addEventListener('end',vrExit);SFX.win()}).catch(e=>toast('VR не запустился: '+esc(e&&e.message||e)))}
-function vrExit(){if(!G)return;G.vr=false;G.xrSession=null;G.rig.position.set(0,0,0);G.rig.rotation.set(0,0,0);G.vrPanel.visible=false;G.vrMsg.visible=false;G.hero.grp.visible=true;G.onResize&&G.onResize()}
+ G.rig.rotation.set(0,G.p.face+Math.PI,0);G.vrCtrl.forEach(c=>c.userData.line.visible=true);s.addEventListener('end',()=>{XR.session=null;XR.R=null;vrExit()});SFX.win();setTimeout(()=>{if(G&&G.vr)gMsg('Кнопка Y на левом контроллере — меню: магазин и острова')},1500)}).catch(e=>toast('VR не запустился: '+esc(e&&e.message||e)))}
+function vrExit(){if(!G)return;vrDlgClose();G.vr=false;G.xrSession=null;G.rig.position.set(0,0,0);G.rig.rotation.set(0,0,0);G.vrPanel.visible=false;G.vrMsg.visible=false;G.hero.grp.visible=true;G.onResize&&G.onResize()}
 function vrSources(){const out={};if(G.xrSession)for(const s of G.xrSession.inputSources)if(s.gamepad)out[s.handedness]=s;return out}
 function vrPulse(v,ms){if(!G||!G.xrSession)return;for(const s of G.xrSession.inputSources){try{const h=s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];h&&h.pulse(v,ms)}catch(e){}}}
 function vrInput(dt){const src=vrSources(),L=src.left,R=src.right;let f=0,s=0;
@@ -948,14 +1000,14 @@ function vrInput(dt){const src=vrSources(),L=src.left,R=src.right;let f=0,s=0;
  if(R){const x=ax(R.gamepad,2);if(Math.abs(x)>.7&&!G.vrSnap[1]){G.rig.rotation.y+=x>0?-Math.PI/6:Math.PI/6;G.vrSnap[1]=1;beep(600,.03,'square',.02)}else if(Math.abs(x)<.3)G.vrSnap[1]=0;
   const a=R.gamepad.buttons[4]&&R.gamepad.buttons[4].pressed;if(a&&!G.vrBtnPrev.a&&G.state==='play')G.jumpBuf=.2;G.vrBtnPrev.a=a;
   const bb=R.gamepad.buttons[5]&&R.gamepad.buttons[5].pressed;if(bb&&!G.vrBtnPrev.b&&G.state==='play')usePotion();G.vrBtnPrev.b=bb}
- if(L){const x=L.gamepad.buttons[4]&&L.gamepad.buttons[4].pressed;if(x&&!G.vrBtnPrev.x&&G.state==='play')G.jumpBuf=.2;G.vrBtnPrev.x=x}}
+ if(L){const yb=L.gamepad.buttons[5]&&L.gamepad.buttons[5].pressed;if(yb&&!G.vrBtnPrev.y){if(G.vrDlg&&G.state==='menu')vrDlgClose();else if(G.state==='play')vrMenu()}G.vrBtnPrev.y=yb;const x=L.gamepad.buttons[4]&&L.gamepad.buttons[4].pressed;if(x&&!G.vrBtnPrev.x&&G.state==='play')G.jumpBuf=.2;G.vrBtnPrev.x=x}}
 function vrHeadPose(){const cam=G.renderer.xr.getCamera(),pos=new THREE.Vector3(),d=new THREE.Vector3();cam.getWorldPosition(pos);cam.getWorldDirection(d);d.y=0;d.normalize();return{pos,d}}
 function vrPlaceFront(obj,dist,dy){const{pos,d}=vrHeadPose(),w=pos.clone().addScaledVector(d,dist);w.y+=dy;G.rig.updateMatrixWorld();const loc=G.rig.worldToLocal(w.clone());obj.position.copy(loc);
  obj.rotation.set(0,Math.atan2(-d.x,-d.z)-G.rig.rotation.y,0)}
-function vrSelect(c){if(!G||!G.vr)return;const hit=vrHit(c);if(!hit)return;const d=hit.userData.d;SFX.click();vrPulse(.3,30);hit.scale.set(.9,.9,.6);setTimeout(()=>hit.scale.set(1,1,1),120);
+function vrSelect(c){if(!G||!G.vr)return;const hit=vrHit(c);if(!hit)return;SFX.click();vrPulse(.3,30);if(hit.userData.f){hit.userData.f();return}const d=hit.userData.d;hit.scale.set(.9,.9,.6);setTimeout(()=>hit.scale.set(1,1,1),120);
  if(d==='ok'){if(modalBtn)modalBtn.click();else if(cur)cur.ok()}else if(modalBtn)return;else if(!cur)return;else if(d==='del')cur.back();else cur.press(d)}
-function vrHit(c){if(!G.vrPanel.visible)return null;G.vrTm.identity().extractRotation(c.matrixWorld);G.vrRay.ray.origin.setFromMatrixPosition(c.matrixWorld);G.vrRay.ray.direction.set(0,0,-1).applyMatrix4(G.vrTm);
- const h=G.vrRay.intersectObjects(G.vrBtns,false)[0];return h?h.object:null}
+function vrHit(c){const list=G.vrDlg?G.vrDlg.hits:G.vrPanel.visible?G.vrBtns:null;if(!list)return null;G.vrTm.identity().extractRotation(c.matrixWorld);G.vrRay.ray.origin.setFromMatrixPosition(c.matrixWorld);G.vrRay.ray.direction.set(0,0,-1).applyMatrix4(G.vrTm);
+ const h=G.vrRay.intersectObjects(list,false)[0];return h?h.object:null}
 function vrDrawPanel(){const c=G.vrTxt.userData.cv,g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);g.fillStyle='rgba(24,27,40,.94)';g.fillRect(0,0,W,H);g.strokeStyle='#11131b';g.lineWidth=10;g.strokeRect(5,5,W-10,H-10);
  const q=s=>{const e=document.querySelector(s);return e?e.textContent.trim():''};const hint=document.querySelector('#quiz .hint');const ph=document.getElementById('pethint');
  g.textAlign='center';g.textBaseline='top';
@@ -969,13 +1021,14 @@ function vrDrawHud(){const gr=G.vrGrip.find(x=>x.userData.hud.visible);if(!gr)re
  g.font='bold 44px Rubik, sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillStyle='#ff4d5e';g.fillText('♥'.repeat(G.hearts),20,50);g.fillStyle='#555';g.fillText('♥'.repeat(5-G.hearts),20+G.hearts*30,50);
  g.fillStyle='#7ff3ff';g.font='bold 36px Rubik, sans-serif';g.fillText('💎 +'+G.got,280,50);g.fillStyle='#fff';g.fillText('⚔ '+G.killed+'/'+G.total,20,120);g.fillStyle='#ffd23f';g.fillText('🎁 '+G.chests.filter(c=>c.open).length+'/'+G.chests.length,200,120);
  g.save();g.translate(430,170);g.rotate(G.cmpAng||0);g.fillStyle='#ffd23f';g.beginPath();g.moveTo(0,-50);g.lineTo(32,26);g.lineTo(-32,26);g.closePath();g.fill();g.restore();
- g.fillStyle='#ffd23f';g.font='bold 30px Rubik, sans-serif';g.fillText(G.cmpT||'',20,200);if(S.potions)g.fillText('🧪 '+S.potions+' (кнопка B)',20,240);h.userData.tex.needsUpdate=true}
+ g.fillStyle='#ffd23f';g.font='bold 30px Rubik, sans-serif';g.fillText(G.cmpT||'',20,200);g.fillStyle='#c7cbe0';g.font='bold 26px Rubik, sans-serif';g.fillText('Y — меню'+(S.potions?'   🧪 '+S.potions+' (B)':''),20,240);h.userData.tex.needsUpdate=true}
 function vrFrame(dt){const p=G.p;G.rig.position.set(p.x,p.y,p.z);G.hero.grp.visible=false;
  const quiz=G.state==='quiz'||!!modalBtn&&!!document.querySelector('#quiz .hint');
  if(quiz&&!G.vrPanel.visible){vrPlaceFront(G.vrPanel,.85,-.15);G.vrPanel.visible=true;G.vrTxtT=0}
  if(!quiz)G.vrPanel.visible=false;
  if(G.vrPanel.visible){G.vrTxtT-=dt;if(G.vrTxtT<=0){G.vrTxtT=.12;vrDrawPanel()}
   const hov=new Set();G.vrCtrl.forEach(c=>{const h=vrHit(c);if(h)hov.add(h)});G.vrBtns.forEach(b=>b.material.color.set(hov.has(b)?'#ffe98a':'#ffffff'))}
+ if(G.vrDlg){const hov=new Set();G.vrCtrl.forEach(c=>{const h=vrHit(c);if(h)hov.add(h)});G.vrDlg.hits.forEach(b=>b.material.color.set(hov.has(b)?'#ffe98a':'#ffffff'))}
  const mt=document.getElementById('msg');const mtext=G.msgT>0&&mt?mt.textContent:'';
  if(mtext&&mtext!==G.vrMsgTxt){G.vrMsgTxt=mtext;const c=G.vrMsg.userData.cv,g=c.getContext('2d');g.clearRect(0,0,1024,190);g.fillStyle='rgba(0,0,0,.8)';g.fillRect(0,0,1024,190);g.fillStyle='#fff';g.font='bold 44px Rubik, sans-serif';g.textAlign='center';g.textBaseline='top';vrWrap(g,mtext,512,30,960,56,3);G.vrMsg.userData.tex.needsUpdate=true;vrPlaceFront(G.vrMsg,1.6,.25);G.vrMsg.visible=true}
  if(!mtext){G.vrMsg.visible=false;G.vrMsgTxt=''}
