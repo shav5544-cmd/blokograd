@@ -300,7 +300,7 @@ function screenName(){stopGame();cur=null;app.innerHTML=`<div class="logo"><h1>�
 function screenMap(){stopGame();cur=null;checkAch();
  const isl=LEVELS.map((lv,i)=>{const locked=i>=S.unlocked;const st=S.stars[i]||0;
   return`<div class="isl ${locked?'locked':''} ${lv.boss?'boss':''}" data-i="${i}"><div class="sky" style="background:linear-gradient(${lv.bg[0]},${lv.bg[1]})">
-  <div class="badge">${lv.boss?'БОСС':'Остров '+(i+1)}</div><div data-spr="${lv.mob}" data-sc="${lv.boss?9:7}"></div></div>
+  <div class="badge">${lv.boss?'БОСС':'Остров '+(i+1)}${S.run&&S.run[i]?' · ▶ продолжить':''}</div><div data-spr="${lv.mob}" data-sc="${lv.boss?9:7}"></div></div>
   <div class="gr" style="background:${lv.dirt};border-color:${lv.ground}"></div>
   <div class="info"><div class="nm">${lv.name}</div><div class="tb">${lv.boss?'ВСЕ ТАБЛИЦЫ':'× '+lv.t}</div><div class="st">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div></div>${locked?'<div class="lock">🔒</div>':''}</div>`}).join('');
  app.innerHTML=topbar()+`<div class="logo"><h1>БЛОКОГРАД</h1><p>Выбери остров и сразись с мобом!</p></div><div class="grid">${isl}</div>
@@ -563,7 +563,7 @@ function startLevel0(i,fromNet){stopGame(true);closeModal();if(!fromNet&&NET&&NE
   p:{x:w.spawn.x,y:7,z:w.spawn.z,vx:0,vz:0,vy:0,onGround:false,face:-Math.PI/2,inv:0,swing:0,phase:0},safe:{x:w.spawn.x,y:7,z:w.spawn.z}});
  G.p.face=Math.PI/2;
  const touch=matchMedia('(pointer:coarse)').matches;
- app.innerHTML=`<div class="bhead"><button class="btn grey" id="back">← Карта</button><div class="t">${lv.name} ${lv.boss?'· ВСЕ ТАБЛИЦЫ':'· × '+lv.t}</div><button class="iconbtn" id="snd">${S.sound?'🔊':'🔇'}</button></div>
+ app.innerHTML=`<div class="bhead"><button class="btn grey" id="back">← Карта</button><button class="btn grey" id="rst" title="Начать остров заново">↺</button><div class="t">${lv.name} ${lv.boss?'· ВСЕ ТАБЛИЦЫ':'· × '+lv.t}</div><button class="iconbtn" id="snd">${S.sound?'🔊':'🔇'}</button></div>
  <div class="g3 ${touch?'touch':''}" id="g3"><div class="hud"><div id="hh"></div><div id="hg" style="color:#7ff3ff"></div><div id="hk"></div></div>
  <div class="cmp"><div class="arr" id="arr">▲</div><div id="cmpt"></div></div><div class="combo3" id="combo"></div><div class="msg3" id="msg"></div>
  <div class="banner3" id="ban"><b>${lv.name}</b><span>${lv.boss?'Все таблицы! Победи всех мобов — и щит Тёмного Голема исчезнет':'Таблица на '+lv.t+'. Победи всех мобов — тогда исчезнет щит стража портала!'}</span>
@@ -573,6 +573,7 @@ function startLevel0(i,fromNet){stopGame(true);closeModal();if(!fromNet&&NET&&NE
  <div class="pad2">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<button class="btn" data-d="${n}">${n}</button>`).join('')}<button class="btn del" data-d="del">⌫</button><button class="btn ok" data-d="ok">✔</button></div></div></div>`;
  bindTop();document.getElementById('back').onclick=()=>{SFX.click();screenMap()};
  app.querySelectorAll('.pad2 .btn').forEach(b=>b.onclick=()=>{if(!cur)return;const d=b.dataset.d;if(d==='del')cur.back();else if(d==='ok')cur.ok();else cur.press(d)});
+ document.getElementById('rst').onclick=()=>{SFX.click();modal('<h2>Начать остров заново?</h2><p>Мобы, сундуки и кристаллы на этом острове появятся снова. Уже заработанные кристаллы останутся у тебя.</p>',[{t:'Да, заново',cls:'orange',f:()=>{if(G){G.state='end'}if(S.run)delete S.run[i];save();startLevel(i)}},{t:'Нет',cls:'grey'}])};
  const box=document.getElementById('g3');
  // three
  const R=XR.R||new THREE.WebGLRenderer({antialias:!touch});if(!XR.R)R.setPixelRatio(Math.min(devicePixelRatio,touch?1.25:1.5));box.prepend(R.domElement);G.renderer=R;
@@ -640,8 +641,19 @@ function startLevel0(i,fromNet){stopGame(true);closeModal();if(!fromNet&&NET&&NE
  el.addEventListener('wheel',e=>{if(!G)return;e.preventDefault();G.dist=Math.max(3,Math.min(11,G.dist+e.deltaY*.005))},{passive:false});
  document.getElementById('potb').addEventListener('pointerdown',e=>{e.preventDefault();usePotion()});document.getElementById('micb').addEventListener('click',e=>{e.preventDefault();voiceToggle()});micBtn();const jb=document.getElementById('jbtn');jb.addEventListener('pointerdown',e=>{e.preventDefault();if(G)G.jumpBuf=.2});
  G.onResize=()=>{if(!G||R.xr.isPresenting)return;const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);G.cam.aspect=w/h;G.cam.updateProjectionMatrix()};window.addEventListener('resize',G.onResize);G.onResize();
- G.lt=0;vrSetup(R,sc);R.setAnimationLoop(loop)}
-function stopGame(keep){if(G){G.dead=true;cancelAnimationFrame(G.raf);const kv=keep&&G.vr&&G.xrSession;
+ G.lt=0;restoreRun();vrSetup(R,sc);R.setAnimationLoop(loop)}
+function clearRun(i){if(S.run&&S.run[i]){delete S.run[i];save()}}
+function saveRun(){if(!G||G.mp||G.state==='end'||!G.mobs)return;S.run=S.run||{};const idx=(a,f)=>a.map((x,k)=>f(x)?k:-1).filter(k=>k>=0);
+ const gd=G.mobs.find(m=>m.guard);S.run[G.i]={k:idx(G.mobs,m=>!m.alive),c:idx(G.chests,c=>c.open),g:idx(G.gems,g=>g.got),h:G.hearts,ghp:gd?gd.hp:0,killed:G.killed,got:G.got,died:!!G.died,x:G.p.x,y:G.p.y,z:G.p.z};save()}
+function restoreRun(){const r=S.run&&S.run[G.i];if(!r||G.mp)return;
+ r.k.forEach(k=>{const m=G.mobs[k];if(!m)return;m.alive=false;G.scene.remove(m.grp);if(m.guard){G.portalOpen=true;drawPortal()}});
+ G.killed=r.killed||0;const gd=G.mobs.find(m=>m.guard);if(gd){gd.hp=Math.max(1,r.ghp||gd.hp);if(G.killed>=G.total&&gd.shield)gd.grp.remove(gd.shield)}
+ r.c.forEach(k=>{const c=G.chests[k];if(!c)return;c.open=true;c.lock.visible=false;c.lid.rotation.x=-1.9});
+ r.g.forEach(k=>{const g=G.gems[k];if(!g)return;g.got=true;G.scene.remove(g.m)});
+ G.hearts=Math.max(1,r.h||5);G.got=r.got||0;G.died=r.died;if(r.x!=null){G.p.x=r.x;G.p.y=r.y+.3;G.p.z=r.z;G.safe={x:r.x,y:r.y,z:r.z}}
+ G.banner=0;setTimeout(()=>{if(G)gMsg('▶ Продолжаем! Мобов: '+G.killed+'/'+G.total+' · сундуков: '+r.c.length+'/'+G.chests.length)},400)}
+window.addEventListener('pagehide',()=>saveRun());document.addEventListener('visibilitychange',()=>{if(document.hidden)saveRun()});
+function stopGame(keep){if(G){saveRun();G.dead=true;cancelAnimationFrame(G.raf);const kv=keep&&G.vr&&G.xrSession;
  if(kv){XR.R=G.renderer;XR.session=G.xrSession;XR.start=G.vrStart;XR.rem=G.vrRem;vrDlgClose0();try{G.renderer.setAnimationLoop(null)}catch(e){}}
  else{XR.R=null;XR.session=null;try{G.xrSession&&G.xrSession.end()}catch(e){}try{G.renderer&&G.renderer.setAnimationLoop(null)}catch(e){}if(G.renderer){try{G.renderer.dispose();G.renderer.forceContextLoss()}catch(e){}}}
  if(G.onResize)window.removeEventListener('resize',G.onResize)}G=null;cur=null}
@@ -658,7 +670,7 @@ function loop(ts){if(!G||G.dead)return;const dt=G.lt?Math.min(.05,(ts-G.lt)/1000
 const lerpA=(a,b,t)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*t};
 function burst(x,y,z,col,n,sp=4){const mat=new THREE.MeshLambertMaterial({color:col});for(let k=0;k<n;k++){const m=new THREE.Mesh(G.partGeo,mat);m.position.set(x,y,z);G.scene.add(m);
  G.parts.push({m,vx:(Math.random()-.5)*sp,vy:Math.random()*sp*.9+1,vz:(Math.random()-.5)*sp,life:.7+Math.random()*.5})}}
-function update(dt){G.t+=dt;if(G.vr)vrInput(dt);if(G.petWait>0&&G.state==='quiz'&&performance.now()>=G.petWait){G.petWait=0;if(G.petShow)G.petShow()}const p=G.p,k=G.keys;
+function update(dt){G.t+=dt;G.saveT=(G.saveT||0)-dt;if(G.saveT<=0&&G.state==='play'){G.saveT=5;saveRun()}if(G.vr)vrInput(dt);if(G.petWait>0&&G.state==='quiz'&&performance.now()>=G.petWait){G.petWait=0;if(G.petShow)G.petShow()}const p=G.p,k=G.keys;
  G.parts.forEach(q=>{q.vy-=14*dt;q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=q.vz*dt;q.m.rotation.x+=dt*5;q.life-=dt;if(q.life<=0)G.scene.remove(q.m)});G.parts=G.parts.filter(q=>q.life>0);
  if(G.banner>0){G.banner-=dt;const b=document.getElementById('ban');if(b){b.style.opacity=Math.min(1,G.banner);if(G.banner<=0)b.style.display='none'}}
  if(G.msgT>0){G.msgT-=dt;if(G.msgT<=0)document.getElementById('msg').style.display='none'}
@@ -781,14 +793,14 @@ function gAnswer(){if(G.busy||G.input==='')return;petHintClear();G.busy=true;con
   const go=()=>{hd.remove();modalBtn=null;if(!G)return;if(G.hearts<=0)return gLose();if(t.chest){t.cool=2.5;endFight()}else ask()};
   document.getElementById('hok').onclick=()=>{SFX.click();go()};modalBtn=document.getElementById('hok')}}
 function endFight(){if(!G)return;petHintClear();G.state='play';G.target=null;G.p.inv=1;cur=null;showQuiz(false)}
-function gWin(fromNet){if(!G||G.state==='end')return;if(!fromNet)netSend({t:'win'});G.state='end';showQuiz(false);cur=null;const i=G.i,lv=G.lv,openC=G.chests.filter(c=>c.open).length,all=openC>=G.chests.length,perfect=G.hearts===5&&!G.died,st=1+(all?1:0)+(perfect?1:0);
+function gWin(fromNet){if(!G||G.state==='end')return;clearRun(G.i);if(!fromNet)netSend({t:'win'});G.state='end';showQuiz(false);cur=null;const i=G.i,lv=G.lv,openC=G.chests.filter(c=>c.open).length,all=openC>=G.chests.length,perfect=G.hearts===5&&!G.died,st=1+(all?1:0)+(perfect?1:0);
  S.stars[i]=Math.max(S.stars[i]||0,st);const bonus=lv.boss?50:st*5;S.crystals+=bonus;S.wins=(S.wins||0)+1;const newIsland=i+1<LEVELS.length&&S.unlocked<=i+1;if(newIsland)S.unlocked=i+2;save();
  unlockAch('first');if(perfect)unlockAch('perfect');if(lv.boss)unlockAch('boss');checkAch();SFX.win();const got=G.got;
  const btns=[];if(lv.boss)btns.push({t:'📜 Получить сертификат',cls:'gold',f:screenCert});if(i+1<LEVELS.length)btns.push({t:'Следующий остров ▶',f:()=>startLevel(i+1)});btns.push({t:'Пройти ещё раз',cls:'blue',f:()=>startLevel(i)});btns.push({t:'На карту',cls:'grey',f:screenMap});
  modal(`<h2>${lv.boss?'ТЫ ПОБЕДИЛ ГОЛЕМА!':'ОСТРОВ ПРОЙДЕН!'}</h2><div class="bigstars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div>
  <p style="font-size:15px;text-align:left;display:inline-block">★ Дошёл до портала<br>${all?'★':'☆'} Открыл все сундуки (${openC}/${G.chests.length})<br>${perfect?'★':'☆'} Не потерял ни одного сердца</p>
  <p>Награда: <b>+${got+bonus} 💎</b></p>${newIsland&&i+1<LEVELS.length?`<p style="color:#7ed957"><b>Открыт новый остров: ${LEVELS[i+1].name}!</b></p>`:''}${lv.boss?'<p>Ты настоящий <b>Мастер умножения</b>! 👑</p>':''}`,btns)}
-function gLose(){if(!G)return;if(G.mp){G.died=true;G.hearts=3;const p=G.p;p.x=G.spawn.x;p.z=G.spawn.z;p.y=8;p.vy=0;p.inv=2;G.state='play';G.target=null;cur=null;showQuiz(false);gMsg('💫 Сердца кончились — ты вернулся на старт с 3 ❤');return}G.state='end';cur=null;const i=G.i,lv=G.lv;SFX.lose();
+function gLose(){if(!G)return;if(G.mp){G.died=true;G.hearts=3;const p=G.p;p.x=G.spawn.x;p.z=G.spawn.z;p.y=8;p.vy=0;p.inv=2;G.state='play';G.target=null;cur=null;showQuiz(false);gMsg('💫 Сердца кончились — ты вернулся на старт с 3 ❤');return}G.state='end';cur=null;const i=G.i,lv=G.lv;SFX.lose();clearRun(i);
  modal(`<h2>Не сдавайся!</h2><div style="display:flex;justify-content:center"><div data-spr="${lv.mob}" data-sc="8"></div></div><p>Сердца закончились.</p><p>Но ты уже запомнил новые примеры — следующая попытка будет легче! 💪</p>`,
  [{t:'Попробовать снова',f:()=>startLevel(i)},{t:'На карту',cls:'grey',f:screenMap}])}
 
@@ -921,7 +933,8 @@ function vrDialog(o){if(!G||!G.vr)return;const keep=G.vrDlg&&o.keep?{p:G.vrDlg.g
  head.position.y=y-HH/2;grp.add(head);y-=HH+.03;
  if(o.tabs){const n=o.tabs.length,tw=1.2/n-.015;o.tabs.forEach((t,k)=>{const m=vrDlgMesh(tw,.08,vrTex(300,80,(g,w,h)=>{g.fillStyle=t.on?'#ffd23f':'#3c4263';g.fillRect(0,0,w,h);g.fillStyle=t.on?'#11131b':'#fff';g.font='bold 32px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t.t,w/2,h/2)}),13);
   m.position.set(-.6+tw/2+k*(tw+.015),y-.04,0);m.userData.f=t.f;grp.add(m);hits.push(m)});y-=.11}
- if(o.tiles){const cols=5,ts=.2,gap=.03;o.tiles.forEach((t,k)=>{const m=vrDlgMesh(ts,ts,vrTex(256,256,t.draw),13);m.position.set(-.46+(k%cols)*(ts+gap),y-ts/2-Math.floor(k/cols)*(ts+gap),0);m.userData.f=t.f;grp.add(m);hits.push(m)});y-=Math.ceil(o.tiles.length/cols)*(ts+gap)+.01}
+ if(o.image){const im=o.image,m=vrDlgMesh(im.w,im.h,vrTex(im.cw,im.ch,im.draw),13);m.position.y=y-im.h/2;grp.add(m);y-=im.h+.03}
+ if(o.tiles){const cols=o.cols||5,ts=o.ts||.2,gap=.03;o.tiles.forEach((t,k)=>{const m=vrDlgMesh(ts,ts,vrTex(256,256,t.draw),13);m.position.set(-(cols-1)/2*(ts+gap)+(k%cols)*(ts+gap),y-ts/2-Math.floor(k/cols)*(ts+gap),0);m.userData.f=t.f;grp.add(m);hits.push(m)});y-=Math.ceil(o.tiles.length/cols)*(ts+gap)+.01}
  (o.buttons||[]).forEach(b=>{const m=vrDlgMesh(.62,.09,vrTex(620,90,(g,w,h)=>{g.fillStyle=VRC[b.cls]||'#43a047';g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,h-8,w,8);g.fillStyle='#fff';g.font='bold 38px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(b.t,w/2,h/2)}),13);
   m.position.set(0,y-.05,0);m.userData.f=b.f;grp.add(m);hits.push(m);y-=.11});
  G.rig.add(grp);if(keep){grp.position.copy(keep.p);grp.rotation.y=keep.r}else vrPlaceFront(grp,1.0,.25);
@@ -929,12 +942,11 @@ function vrDialog(o){if(!G||!G.vr)return;const keep=G.vrDlg&&o.keep?{p:G.vrDlg.g
 function vrModal(html,btns){const d=document.createElement('div');d.innerHTML=html;const h=d.querySelector('h2'),title=h?h.textContent:'';if(h)h.remove();d.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
  const lines=[];d.querySelectorAll('p,.bigstars').forEach(p=>p.textContent.split('\n').forEach(t=>{t=t.trim();if(t)lines.push(t)}));
  vrDialog({title,lines,buttons:btns.map((b,k)=>({t:String(b.t).replace(/<[^>]+>/g,''),cls:b.cls,f:()=>{const bs=document.querySelectorAll('#ov .btns button');if(bs[k])bs[k].click()}}))})}
-function vrMenu(){vrDialog({title:'Меню',lines:['💎 '+S.crystals+' кристаллов · 🧪 '+(S.potions||0)+' зелий'],buttons:[{t:'▶ Продолжить',f:vrDlgClose},{t:'🛒 Магазин',cls:'purple',f:()=>vrShop('pet')},{t:'🏝 Острова',cls:'blue',f:vrIslands},{t:'🚪 Выйти из VR',cls:'grey',f:()=>{vrDlgClose();try{G.xrSession&&G.xrSession.end()}catch(e){}}}]})}
-function vrIslands(){const tiles=LEVELS.map((l,i)=>({draw:(g,w,h)=>{const lock=i>=S.unlocked;const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,l.bg[0]);gr.addColorStop(1,l.bg[1]);g.fillStyle=gr;g.fillRect(0,0,w,h);
+function vrIslands(title){const tiles=LEVELS.map((l,i)=>({draw:(g,w,h)=>{const lock=i>=S.unlocked;const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,l.bg[0]);gr.addColorStop(1,l.bg[1]);g.fillStyle=gr;g.fillRect(0,0,w,h);
   g.fillStyle=l.ground;g.fillRect(0,170,w,14);g.fillStyle=l.dirt;g.fillRect(0,184,w,72);const sp=draw(SPR[l.mob],l.boss?9:8);g.imageSmoothingEnabled=false;g.drawImage(sp,w/2-sp.width/2,168-sp.height);
   if(lock){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,w,h)}g.textAlign='center';g.fillStyle='#fff';g.font='bold 24px Rubik, sans-serif';g.fillText(l.name,w/2,212);g.fillStyle='#ffd23f';g.font='bold 24px Rubik, sans-serif';g.fillText(lock?'🔒':(l.boss?'ВСЕ':'×'+l.t)+'  '+'★'.repeat(S.stars[i]||0),w/2,242)},
   f:()=>{if(i>=S.unlocked){SFX.bad();return}vrDlgClose0();startLevel(i)}}));
- vrDialog({title:'🏝 Выбери остров',tiles,buttons:G.state==='end'?[]:[{t:'✖ Закрыть',cls:'grey',f:vrDlgClose}]})}
+ vrDialog({keep:!!G.vrDlg,title:typeof title==='string'?title:'🏝 Выбери остров',tiles,buttons:G.state==='end'?[]:[VR_BACK]})}
 function shopBuy(id,cost){const[type,val]=id.split(':');const own=cost===0||S.owned.includes(id);
  if(type==='pet'&&val!=='none'){const p=petList().find(x=>x.k===val);if(!(S.stars[p.need]>0))return{err:1,msg:'🔒 Сначала победи остров «'+p.lv.name+'»'}}
  if(type==='potion'){if(S.crystals<cost)return{err:1,msg:`Не хватает: нужно ещё ${cost-S.crystals} 💎`};S.crystals-=cost;S.potions=(S.potions||0)+1;save();SFX.coin();return{msg:'🧪 Зелье куплено!'}}
@@ -943,7 +955,53 @@ function shopBuy(id,cost){const[type,val]=id.split(':');const own=cost===0||S.ow
 function vrApplyLook(){if(!G)return;const sc=G.scene,p=G.p;sc.remove(G.hero.grp);G.hero=buildHero();sc.add(G.hero.grp);
  if(G.pet){sc.remove(G.pet);G.pet=null}if(S.pet&&SPR[S.pet]){G.pet=mobModel(S.pet,.7);G.pet.position.set(p.x+1,p.y,p.z);sc.add(G.pet)}
  if(G.vrGrip)vrBuildGrips();netSend({t:'hello',name:S.name,skin:S.skin,sword:S.sword||'iron',pet:S.pet||null})}
-function vrShop(tab,msg){tab=tab||'pet';const T=[['pet','🐾 Питомцы'],['sword','⚔ Мечи'],['shirt','👕 Одежда'],['hat','🎩 Шапки'],['potion','🧪 Зелья']];
+function vrIcoTile(ico,label,f,col){return{f,draw:(g,w,h)=>{g.fillStyle=col||'#2b3044';g.fillRect(0,0,w,h);g.strokeStyle='#11131b';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8);g.textAlign='center';g.textBaseline='middle';g.font='96px sans-serif';g.fillText(ico,w/2,100);g.fillStyle='#fff';g.font='bold 28px Rubik, sans-serif';vrWrap(g,label,w/2,195,w-20,30,2)}}}
+function vrMenu(){const mp=NET&&NET.open;const t=[
+ vrIcoTile('▶','Продолжить',vrDlgClose,'#2e7d32'),vrIcoTile('🛒','Магазин',()=>vrShop('pet'),'#5b3f99'),vrIcoTile('🏝','Острова',()=>vrIslands(),'#1f5f9e'),vrIcoTile('⛏','Шахта',vrMine,'#8a5a2b'),
+ vrIcoTile('👥',mp?'Вдвоём: '+NET.fName:'Играть вдвоём',vrMp,'#9e3a6e'),vrIcoTile('🧠','Карта знаний',vrKnow),vrIcoTile('🏆','Достижения',vrAch),vrIcoTile('📜','Сертификат',vrCert),
+ vrIcoTile(S.sound?'🔊':'🔇',S.sound?'Звук: вкл':'Звук: выкл',()=>{S.sound=!S.sound;save();vrMenu()}),vrIcoTile('↺','Начать остров заново',()=>vrDialog({title:'Начать остров заново?',lines:['Мобы, сундуки и кристаллы на острове появятся снова.'],buttons:[{t:'Да, заново',cls:'gold',f:()=>{const i=G.i;G.state='end';clearRun(i);vrDlgClose0();startLevel(i)}},{t:'Назад',cls:'grey',f:vrMenu}]}))];
+ if(mp)t.push(vrIcoTile('🎤',NET.mic?'Микрофон: вкл':'Микрофон: выкл',()=>{voiceToggle();setTimeout(vrMenu,1500)},NET.mic?'#2e7d32':null));
+ t.push(vrIcoTile('🚪','Выйти из VR',()=>{vrDlgClose();try{G.xrSession&&G.xrSession.end()}catch(e){}},'#5d6270'));
+ vrDialog({keep:!!G.vrDlg,title:'Меню',lines:['💎 '+S.crystals+' кристаллов · 🧪 '+(S.potions||0)+' зелий · освоено '+masteredCount()+'/55'],tiles:t})}
+const VR_BACK={t:'← Меню',cls:'grey',f:()=>vrMenu()};
+function vrKnow(){vrDialog({keep:true,title:'🧠 Карта знаний — '+masteredCount()+' из 55',lines:['Зелёные клетки — освоено. Сделай всю карту зелёной!'],image:{w:.66,h:.66,cw:660,ch:660,draw:(g,w,h)=>{const c=60;g.fillStyle='#11131b';g.fillRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';
+  for(let r=0;r<11;r++)for(let k=0;k<11;k++){const x=k*c,y=r*c;if(!r||!k){g.fillStyle='#151824';g.fillRect(x+2,y+2,c-4,c-4);g.fillStyle='#ffd23f';g.font='bold 26px Rubik, sans-serif';g.fillText(!r&&!k?'×':String(r||k),x+c/2,y+c/2);continue}
+   g.fillStyle=cellColor(r,k);g.fillRect(x+2,y+2,c-4,c-4);g.fillStyle='#fff';g.font='bold 22px Rubik, sans-serif';g.fillText(String(r*k),x+c/2,y+c/2)}}},buttons:[VR_BACK]})}
+function vrAch(){vrDialog({keep:true,title:'🏆 Достижения — '+Object.keys(S.ach).length+' из '+ACH.length,lines:['Лучшее комбо: '+S.bestCombo+' · Побед: '+(S.wins||0)+' · Рекорд шахты: '+S.mineBest],image:{w:1.1,h:.62,cw:1100,ch:620,draw:(g,w,h)=>{g.fillStyle='rgba(24,27,40,.95)';g.fillRect(0,0,w,h);g.textBaseline='middle';
+  ACH.forEach((a,k)=>{const col=k<7?0:1,row=k%7,x=20+col*545,y=20+row*84;const on=S.ach[a.id];g.globalAlpha=on?1:.45;g.fillStyle='#2b3044';g.fillRect(x,y,525,74);g.font='40px sans-serif';g.textAlign='left';g.fillText(a.ic,x+10,y+38);
+   g.fillStyle='#fff';g.font='bold 26px Rubik, sans-serif';g.fillText(a.n+(on?'  ✅':'  🔒'),x+70,y+24);g.fillStyle='#c7cbe0';g.font='21px Rubik, sans-serif';g.fillText(a.d,x+70,y+54);g.globalAlpha=1})}},buttons:[VR_BACK]})}
+function vrCert(){if(!S.ach.boss){vrDialog({keep:true,title:'📜 Сертификат',lines:['Сертификат «Мастер умножения» выдаётся тому, кто пройдёт все острова и победит Тёмного Голема.','Вперёд, герой!'],buttons:[VR_BACK]});return}
+ if(!S.certDate){const d=new Date();S.certDate=('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear();save()}const cv=drawCert();
+ vrDialog({keep:true,title:'📜 Твой сертификат',lines:['Скачать или распечатать его можно в браузере: Меню → Сертификат'],image:{w:1.2,h:.85,cw:1200,ch:850,draw:g=>g.drawImage(cv,0,0)},buttons:[VR_BACK]})}
+function vrKeypad(onKey){return['1','2','3','4','5','6','7','8','9','⌫','0','✔'].map(d=>({f:()=>onKey(d),draw:(g,w,h)=>{g.fillStyle=d==='✔'?'#43a047':d==='⌫'?'#d84343':'#6b7085';g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,h-14,w,14);g.fillStyle='#fff';g.font='bold 110px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(d,w/2,h/2)}}))}
+/* --- шахта в VR --- */
+function vrMine(){const tables=LEVELS.slice(0,Math.min(S.unlocked,8)).map(l=>l.t),pool=[];tables.forEach(t=>{for(let n=2;n<=9;n++)pool.push([t,n])});
+ G.vrMineSt={t:60,blocks:0,earned:0,input:'',pool,last:null,fb:'',q:null,tick:1};vrMineNext();vrMineDraw()}
+function vrMineNext(){const M=G.vrMineSt;M.q=pick(M.pool,M.last);M.last=key(M.q[0],M.q[1]);M.input=''}
+function vrMineDraw(){const M=G.vrMineSt;if(!M)return;vrDialog({keep:true,title:`${M.q[0]} × ${M.q[1]} = ${M.input||'?'}`,lines:[`⏱ ${Math.ceil(M.t)} с   ⛏ блоков: ${M.blocks}   💎 +${M.earned}   (рекорд ${S.mineBest})`,M.fb||'Отвечай быстро — каждый верный ответ добывает блок!'],
+ cols:3,ts:.15,tiles:vrKeypad(d=>{if(!G.vrMineSt)return;if(d==='⌫')M.input=M.input.slice(0,-1);else if(d==='✔'){if(!M.input)return;const[a,b]=M.q,ok=+M.input===a*b;record(a,b,ok);
+   if(ok){const o=rollOre();M.blocks++;M.earned+=o.g;S.crystals+=o.g;save();o.g>=3?SFX.coin():SFX.ok();vrPulse(.4,50);M.fb=o.c?`Нашёл ${o.n}! +${o.g} 💎`:`+${o.g} 💎`}else{SFX.bad();vrPulse(1,200);M.fb=`Ой! ${a} × ${b} = ${a*b}`}vrMineNext()}else if(M.input.length<3)M.input+=d;vrMineDraw()}),
+ buttons:[{t:'✖ Выйти из шахты',cls:'grey',f:()=>{G.vrMineSt=null;vrMenu()}}]})}
+function vrMineTick(dt){const M=G.vrMineSt;if(!M)return;if(!G.vrDlg){G.vrMineSt=null;return}M.t-=dt;M.tick-=dt;if(M.t<=0){G.vrMineSt=null;const rec=M.blocks>S.mineBest;if(rec)S.mineBest=M.blocks;save();if(M.blocks>=20)unlockAch('mine20');if(M.blocks>=35)unlockAch('mine35');checkAch();SFX.win();
+  vrDialog({keep:true,title:'⏱ Время вышло!',lines:['Добыто блоков: '+M.blocks+'   Найдено: +'+M.earned+' 💎',rec?'🏆 НОВЫЙ РЕКОРД!':'Рекорд: '+S.mineBest+'. Побей его!'],buttons:[{t:'⛏ Ещё раз',cls:'gold',f:vrMine},VR_BACK]});return}
+ if(M.tick<=0){M.tick=1;vrMineDraw()}}
+/* --- игра вдвоём в VR --- */
+function vrMp(){if(typeof Peer==='undefined'){vrDialog({keep:true,title:'Нет связи',lines:['Для игры вдвоём нужен интернет.'],buttons:[VR_BACK]});return}
+ if(NET&&NET.open){vrDialog({keep:true,title:'👥 Вы играете с '+NET.fName,lines:['Выбери остров — друг попадёт туда вместе с тобой.'],buttons:[{t:'🏝 Выбрать остров',cls:'blue',f:()=>vrIslands()},{t:NET.mic?'🎤 Выключить микрофон':'🎤 Включить микрофон',cls:'gold',f:()=>{voiceToggle();setTimeout(vrMp,1500)}},{t:'🔌 Отключиться',cls:'red',f:()=>{netSend({t:'bye'});netClose();if(G)G.mp=false;vrMenu()}},VR_BACK]});return}
+ vrDialog({keep:true,title:'👥 Играть вдвоём',lines:['Друг играет на своём планшете, телефоне или шлеме. Героя можно сменить в Магазине → Персонаж.'],buttons:[{t:'🏠 Создать игру (получить код)',f:vrMpHost},{t:'🔗 Присоединиться (ввести код)',cls:'blue',f:()=>{G.vrCode='';vrMpJoinPad()}},VR_BACK]})}
+function vrMpHost(tries){netClose();const code=mpCode();NET={host:true,code,open:false};vrDialog({keep:true,title:'Создаю игру… ⏳',buttons:[VR_BACK]});
+ const peer=new Peer('blokograd-'+code,{debug:0});NET.peer=peer;peer.on('call',onCall);
+ peer.on('open',()=>{if(G&&G.vr)vrDialog({keep:true,title:'Код:  '+code.split('').join(' '),lines:['Скажи другу этот код. Он открывает «Играть вдвоём» → «Присоединиться».','Ждём друга… ⏳'],buttons:[{t:'Отмена',cls:'grey',f:()=>{netClose();vrMenu()}}]})});
+ peer.on('connection',conn=>{if(NET.conn&&NET.open){conn.close();return}netBind(conn);NET.onHello=()=>{SFX.win();vrPulse(.6,150);if(G&&G.vr)vrIslands('✅ '+NET.fName+' подключился! Выбери остров:')}});
+ peer.on('error',e=>{if(e.type==='unavailable-id'&&(tries||0)<3)return vrMpHost((tries||0)+1);if(G&&G.vr)vrDialog({keep:true,title:'Не получилось создать игру 😕',lines:['Проверь интернет и попробуй ещё раз.'],buttons:[{t:'Ещё раз',f:vrMpHost},VR_BACK]})})}
+function vrMpJoinPad(msg){vrDialog({keep:true,title:'Код друга:  '+(G.vrCode||'______').padEnd(6,'_').split('').join(' '),lines:[msg||'Введи 6 цифр, которые сказал друг, и нажми ✔'],cols:3,ts:.15,tiles:vrKeypad(d=>{if(d==='⌫')G.vrCode=G.vrCode.slice(0,-1);else if(d==='✔'){if(G.vrCode.length===6)return vrMpJoin(G.vrCode);return vrMpJoinPad('Код — это 6 цифр')}else if(G.vrCode.length<6)G.vrCode+=d;vrMpJoinPad()}),buttons:[{t:'← Назад',cls:'grey',f:vrMp}]})}
+function vrMpJoin(code){netClose();NET={host:false,code,open:false};vrDialog({keep:true,title:'Подключаюсь… ⏳',buttons:[VR_BACK]});const peer=new Peer(undefined,{debug:0});NET.peer=peer;peer.on('call',onCall);
+ const fail=()=>{if(G&&G.vr)vrDialog({keep:true,title:'Не удалось подключиться 😕',lines:['Проверь код и что друг ещё ждёт на экране с кодом.'],buttons:[{t:'Ввести код снова',f:()=>{G.vrCode='';vrMpJoinPad()}},VR_BACK]})};
+ const t=setTimeout(()=>{if(NET&&!NET.open)fail()},15000);
+ peer.on('open',()=>{const conn=peer.connect('blokograd-'+code,{reliable:true});netBind(conn);NET.onHello=()=>{clearTimeout(t);SFX.win();vrPulse(.6,150);if(G&&G.vr)vrDialog({keep:true,title:'✅ Ты в игре у '+NET.fName+'!',lines:['Ждём, пока друг выберет остров… ⏳'],buttons:[{t:NET.mic?'🎤 Микрофон включён':'🎤 Включить микрофон',cls:'gold',f:()=>{voiceToggle()}},VR_BACK]})}});
+ peer.on('error',()=>{clearTimeout(t);fail()})}
+
+function vrShop(tab,msg){tab=tab||'pet';const T=[['char','🧍 Персонаж'],['pet','🐾 Питомцы'],['sword','⚔ Мечи'],['shirt','👕 Одежда'],['hat','🎩 Шапки'],['potion','🧪 Зелья']];
  const own=(id,c)=>c===0||S.owned.includes(id);
  const tile=(id,cost,on,name,lock,pv)=>({draw:(g,w,h)=>{g.fillStyle=on?'#4a4020':'#1b1e2b';g.fillRect(0,0,w,h);g.strokeStyle=on?'#ffd23f':'#11131b';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8);pv(g,w);
   g.textAlign='center';g.fillStyle='#fff';g.font='bold 23px Rubik, sans-serif';g.fillText(name,w/2,204);g.fillStyle=lock?'#ff9a9a':on?'#ffd23f':own(id,cost)?'#7ed957':'#7ff3ff';g.font='bold 24px Rubik, sans-serif';
@@ -952,11 +1010,12 @@ function vrShop(tab,msg){tab=tab||'pet';const T=[['pet','🐾 Питомцы'],[
  const spr=(s,sc)=>(g,w)=>{const c=draw(s,sc);g.imageSmoothingEnabled=false;g.drawImage(c,w/2-c.width/2,Math.max(10,175-c.height))};
  let tiles=[];
  if(tab==='pet'){tiles=petList().map(p=>tile('pet:'+p.k,p.cost,S.pet===p.k,p.n,!(S.stars[p.need]>0),spr(SPR[p.k],p.k==='golem'?11:12)));tiles.push(tile('pet:none',0,!S.pet,'Без питомца',false,(g,w)=>{g.font='90px sans-serif';g.textAlign='center';g.fillText('🚫',w/2,140)}))}
+ if(tab==='char')tiles=CHARS.map(c=>tile('char:'+c.k,0,(S.skin.char||'max')===c.k,c.n,false,spr(heroSpr({shirt:S.skin.shirt,hat:S.skin.hat,char:c.k}),9)));
  if(tab==='sword')tiles=SWORDS.map(x=>tile('sword:'+x.k,x.cost,(S.sword||'iron')===x.k,x.n,false,(g,w)=>{g.fillStyle=x.c;g.fillRect(w/2-9,22,18,120);g.fillStyle='#ffd23f';g.fillRect(w/2-34,140,68,12);g.fillStyle='#6b4423';g.fillRect(w/2-7,152,14,26)}));
  if(tab==='shirt')tiles=SHIRTS.map(x=>tile('shirt:'+x.c,x.cost,S.skin.shirt===x.c,x.n,false,spr(heroSpr({shirt:x.c,hat:S.skin.hat,char:S.skin.char}),9)));
  if(tab==='hat')tiles=Object.entries(HATS).map(([k,h])=>tile('hat:'+k,h.cost,S.skin.hat===k,h.n,false,spr(heroSpr({shirt:S.skin.shirt,hat:k,char:S.skin.char}),9)));
  if(tab==='potion')tiles=[tile('potion:1',25,false,'Зелье · есть '+(S.potions||0),false,(g,w)=>{g.font='100px sans-serif';g.textAlign='center';g.fillText('🧪',w/2,150)})];
- vrDialog({keep:true,title:'🛒 Магазин   💎 '+S.crystals,lines:[msg||'Наведи луч на товар и нажми курок'],tabs:T.map(([k,t])=>({t,on:k===tab,f:()=>vrShop(k)})),tiles,buttons:[{t:'✖ Закрыть',cls:'grey',f:vrDlgClose}]})}
+ vrDialog({keep:true,title:'🛒 Магазин   💎 '+S.crystals,lines:[msg||'Наведи луч на товар и нажми курок'],tabs:T.map(([k,t])=>({t,on:k===tab,f:()=>vrShop(k)})),tiles,buttons:[VR_BACK]})}
 
 function vrCanvasPlane(w,h,cw,ch){const c=document.createElement('canvas');c.width=cw;c.height=ch;const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;
  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false,depthWrite:false}));m.renderOrder=10;m.userData.cv=c;m.userData.tex=t;return m}
@@ -1032,7 +1091,7 @@ function vrFrame(dt){const p=G.p;G.rig.position.set(p.x,p.y,p.z);G.hero.grp.visi
  const mt=document.getElementById('msg');const mtext=G.msgT>0&&mt?mt.textContent:'';
  if(mtext&&mtext!==G.vrMsgTxt){G.vrMsgTxt=mtext;const c=G.vrMsg.userData.cv,g=c.getContext('2d');g.clearRect(0,0,1024,190);g.fillStyle='rgba(0,0,0,.8)';g.fillRect(0,0,1024,190);g.fillStyle='#fff';g.font='bold 44px Rubik, sans-serif';g.textAlign='center';g.textBaseline='top';vrWrap(g,mtext,512,30,960,56,3);G.vrMsg.userData.tex.needsUpdate=true;vrPlaceFront(G.vrMsg,1.6,.25);G.vrMsg.visible=true}
  if(!mtext){G.vrMsg.visible=false;G.vrMsgTxt=''}
- G.vrHudT-=dt;if(G.vrHudT<=0){G.vrHudT=.25;vrDrawHud()}
+ vrMineTick(dt);G.vrHudT-=dt;if(G.vrHudT<=0){G.vrHudT=.25;vrDrawHud()}
  if(!G.vrRem&&Date.now()-G.vrStart>15*60*1000){G.vrRem=true;modal('<h2>15 минут в VR!</h2><p>Глазам нужен отдых. Сними шлем на 10 минут — а потом возвращайся! 👀</p>',[{t:'Хорошо'}])}}
 
 /* ===================== ИГРА ВДВОЁМ ===================== */
