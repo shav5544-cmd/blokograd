@@ -117,6 +117,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .banner3{max-height:80%;overflow:hidden;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#000c;border:4px solid #11131b;padding:18px;text-align:center;width:min(560px,92%);pointer-events:none;display:flex;flex-direction:column;gap:10px}
 .banner3 b{font-family:'Press Start 2P',monospace;font-size:18px;color:#ffd23f}.banner3 span{font-size:17px;font-weight:700}.banner3 small{color:#c7cbe0;font-size:14px;line-height:1.4}
 .micb{position:absolute;right:20px;top:140px;font-size:13px!important;padding:9px 11px!important}.g3.touch .micb{top:auto;bottom:172px}.g3.quizon .micb{display:none!important}
+.vrb{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;font-size:14px!important;padding:14px 18px!important;background:#e0539a!important}.vrb[hidden]{display:none}.g3.quizon .vrb{display:none}
 .potb{position:absolute;right:20px;top:92px;font-size:14px!important;padding:10px 12px!important;background:#8a5cd6cc!important}
 .g3.touch .potb{top:auto;bottom:120px}.g3.quizon .potb{display:none}
 .joy{position:absolute;left:22px;bottom:22px;width:120px;height:120px;border-radius:50%;background:#ffffff22;border:3px solid #ffffff66;display:none;pointer-events:none}
@@ -271,7 +272,7 @@ let cur=null; // текущий обработчик ввода
 let modalBtn=null;
 const sessionStart=Date.now();let reminded=false;
 function toast(t){const d=document.createElement('div');d.className='toast';d.innerHTML=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
-function modal(html,btns){closeModal();const ov=document.createElement('div');ov.className='ov';ov.id='ov';ov.innerHTML=`<div class="panel modal">${html}<div class="btns"></div></div>`;const bx=ov.querySelector('.btns');
+function modal(html,btns){if(G&&G.vr&&G.xrSession){try{G.xrSession.end()}catch(e){}}closeModal();const ov=document.createElement('div');ov.className='ov';ov.id='ov';ov.innerHTML=`<div class="panel modal">${html}<div class="btns"></div></div>`;const bx=ov.querySelector('.btns');
  btns.forEach((b,i)=>{const e=document.createElement('button');e.className='btn '+(b.cls||'');e.innerHTML=b.t;e.onclick=()=>{SFX.click();closeModal();b.f&&b.f()};bx.appendChild(e);if(i===0)modalBtn=e});document.body.appendChild(ov);fillSprites(ov)}
 function closeModal(){const o=document.getElementById('ov');if(o)o.remove();modalBtn=null}
 function topbar(){return`<div class="top"><div class="who"><div data-spr="hero" data-sc="3"></div><div><div style="font-weight:900;font-size:18px">${esc(S.name)}</div><div style="font-size:13px;color:#c7cbe0">Освоено: ${masteredCount()} / 55</div></div></div>
@@ -567,7 +568,7 @@ function startLevel0(i,fromNet){stopGame();closeModal();if(!fromNet&&NET&&NET.op
  <div class="cmp"><div class="arr" id="arr">▲</div><div id="cmpt"></div></div><div class="combo3" id="combo"></div><div class="msg3" id="msg"></div>
  <div class="banner3" id="ban"><b>${lv.name}</b><span>${lv.boss?'Все таблицы! Победи всех мобов — и щит Тёмного Голема исчезнет':'Таблица на '+lv.t+'. Победи всех мобов — тогда исчезнет щит стража портала!'}</span>
  <small>${touch?'Левый палец — идти · Правый — крутить камеру · ▲ — прыжок':'W A S D или стрелки — идти · Пробел — прыжок<br>Зажми мышь и двигай — поворот камеры · Колесо — приблизить'}</small><small>Жёлтая стрелка наверху показывает, где ближайший моб</small></div>
- <button class="btn micb" id="micb" style="display:${NET&&NET.open?"block":"none"}">🎤 Выкл</button><button class="btn potb" id="potb">🧪 <span id="potn">${S.potions||0}</span></button><div class="joy" id="joy"><i id="knob"></i></div><button class="btn jbtn" id="jbtn">▲</button>
+ <button class="btn vrb" id="vrb" hidden>🥽 Войти в VR</button><button class="btn micb" id="micb" style="display:${NET&&NET.open?"block":"none"}">🎤 Выкл</button><button class="btn potb" id="potb">🧪 <span id="potn">${S.potions||0}</span></button><div class="joy" id="joy"><i id="knob"></i></div><button class="btn jbtn" id="jbtn">▲</button>
  <div id="quiz" class="quiz3" hidden><div id="pethint" class="pethint" hidden></div><div class="lbl" id="qlbl"></div><div class="q" id="q"></div><div class="fb" id="fb"></div>
  <div class="pad2">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<button class="btn" data-d="${n}">${n}</button>`).join('')}<button class="btn del" data-d="del">⌫</button><button class="btn ok" data-d="ok">✔</button></div></div></div>`;
  bindTop();document.getElementById('back').onclick=()=>{SFX.click();screenMap()};
@@ -638,9 +639,9 @@ function startLevel0(i,fromNet){stopGame();closeModal();if(!fromNet&&NET&&NET.op
  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
  el.addEventListener('wheel',e=>{if(!G)return;e.preventDefault();G.dist=Math.max(3,Math.min(11,G.dist+e.deltaY*.005))},{passive:false});
  document.getElementById('potb').addEventListener('pointerdown',e=>{e.preventDefault();usePotion()});document.getElementById('micb').addEventListener('click',e=>{e.preventDefault();voiceToggle()});micBtn();const jb=document.getElementById('jbtn');jb.addEventListener('pointerdown',e=>{e.preventDefault();if(G)G.jumpBuf=.2});
- G.onResize=()=>{if(!G)return;const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);G.cam.aspect=w/h;G.cam.updateProjectionMatrix()};window.addEventListener('resize',G.onResize);G.onResize();
- G.lt=0;G.raf=requestAnimationFrame(loop)}
-function stopGame(){if(G){G.dead=true;cancelAnimationFrame(G.raf);if(G.onResize)window.removeEventListener('resize',G.onResize);if(G.renderer){try{G.renderer.dispose();G.renderer.forceContextLoss()}catch(e){}}}G=null;cur=null}
+ G.onResize=()=>{if(!G||R.xr.isPresenting)return;const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);G.cam.aspect=w/h;G.cam.updateProjectionMatrix()};window.addEventListener('resize',G.onResize);G.onResize();
+ G.lt=0;vrSetup(R,sc);R.setAnimationLoop(loop)}
+function stopGame(){if(G){G.dead=true;cancelAnimationFrame(G.raf);try{G.xrSession&&G.xrSession.end()}catch(e){}try{G.renderer&&G.renderer.setAnimationLoop(null)}catch(e){}if(G.onResize)window.removeEventListener('resize',G.onResize);if(G.renderer){try{G.renderer.dispose();G.renderer.forceContextLoss()}catch(e){}}}G=null;cur=null}
 function drawPortal(){const g=G.portalCv.getContext('2d');for(let y=0;y<24;y++)for(let x=0;x<16;x++){const v=Math.sin(x*.7+G.t*4)+Math.cos(y*.5-G.t*3)+Math.random()*.6;
  g.fillStyle=G.portalOpen?(v>1?'#b5fff6':v>0?'#3fe0d0':'#1a8fa8'):(v>1?'#777':'#444');g.fillRect(x,y,1,1)}G.portalTex.needsUpdate=true;G.portalMesh.material.opacity=G.portalOpen?.9:.5}
 function groundY(x,z){const xi=Math.floor(x),zi=Math.floor(z);if(xi<0||zi<0||xi>=SX||zi>=SZ)return 7;return G.H[xi*SZ+zi]}
@@ -650,11 +651,11 @@ const KMAP={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',K
 document.addEventListener('keydown',e=>{if(!G||G.state!=='play'||modalBtn)return;if(G.banner>.4)G.banner=.4;if(e.code==='KeyQ'){usePotion();return}const k=KMAP[e.code];if(!k)return;e.preventDefault();if(k==='j'&&!G.keys.j)G.jumpBuf=.15;G.keys[k]=1});
 document.addEventListener('keyup',e=>{if(!G)return;const k=KMAP[e.code];if(k)G.keys[k]=0});
 window.addEventListener('blur',()=>{if(G)G.keys={}});
-function loop(ts){if(!G||G.dead)return;const dt=G.lt?Math.min(.05,(ts-G.lt)/1000):0;G.lt=ts;try{update(dt)}catch(e){console.error(e)}if(!G||G.dead)return;try{camUpdate();G.renderer.render(G.scene,G.cam)}catch(e){console.error(e)}G.raf=requestAnimationFrame(loop)}
+function loop(ts){if(!G||G.dead)return;const dt=G.lt?Math.min(.05,(ts-G.lt)/1000):0;G.lt=ts;try{update(dt)}catch(e){console.error(e)}if(!G||G.dead)return;try{if(G.vr)vrFrame(dt);else camUpdate();G.renderer.render(G.scene,G.cam)}catch(e){console.error(e)}}
 const lerpA=(a,b,t)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*t};
 function burst(x,y,z,col,n,sp=4){const mat=new THREE.MeshLambertMaterial({color:col});for(let k=0;k<n;k++){const m=new THREE.Mesh(G.partGeo,mat);m.position.set(x,y,z);G.scene.add(m);
  G.parts.push({m,vx:(Math.random()-.5)*sp,vy:Math.random()*sp*.9+1,vz:(Math.random()-.5)*sp,life:.7+Math.random()*.5})}}
-function update(dt){G.t+=dt;if(G.petWait>0&&G.state==='quiz'&&performance.now()>=G.petWait){G.petWait=0;if(G.petShow)G.petShow()}const p=G.p,k=G.keys;
+function update(dt){G.t+=dt;if(G.vr)vrInput(dt);if(G.petWait>0&&G.state==='quiz'&&performance.now()>=G.petWait){G.petWait=0;if(G.petShow)G.petShow()}const p=G.p,k=G.keys;
  G.parts.forEach(q=>{q.vy-=14*dt;q.m.position.x+=q.vx*dt;q.m.position.y+=q.vy*dt;q.m.position.z+=q.vz*dt;q.m.rotation.x+=dt*5;q.life-=dt;if(q.life<=0)G.scene.remove(q.m)});G.parts=G.parts.filter(q=>q.life>0);
  if(G.banner>0){G.banner-=dt;const b=document.getElementById('ban');if(b){b.style.opacity=Math.min(1,G.banner);if(G.banner<=0)b.style.display='none'}}
  if(G.msgT>0){G.msgT-=dt;if(G.msgT<=0)document.getElementById('msg').style.display='none'}
@@ -680,7 +681,7 @@ function update(dt){G.t+=dt;if(G.petWait>0&&G.state==='quiz'&&performance.now()>
   m.y+=(groundY(m.x,m.z)-m.y)*Math.min(1,dt*10);
   const U=m.grp.userData;m.grp.position.set(m.x,m.y+(U.kind==='hop'?Math.abs(Math.sin(m.t*(moving?7:3)))*.22*Math.min(1.5,m.size):0),m.z);U.anim&&U.anim(m.t,moving);m.grp.rotation.y=lerpA(m.grp.rotation.y,m.face||0,Math.min(1,dt*8))}
  // игрок
- let f=(k.f?1:0)-(k.b?1:0),s=(k.r?1:0)-(k.l?1:0);if(G.joy){f-=G.joy.y;s+=G.joy.x}
+ let f=(k.f?1:0)-(k.b?1:0),s=(k.r?1:0)-(k.l?1:0);if(G.joy){f-=G.joy.y;s+=G.joy.x}if(G.vr&&G.vrMove){f+=G.vrMove.f;s+=G.vrMove.s}
  if(!play){f=0;s=0}
  const sy=Math.sin(G.yaw),cy=Math.cos(G.yaw);let dx=-sy*f+cy*s,dz=-cy*f-sy*s;const len=Math.hypot(dx,dz);if(len>1){dx/=len;dz/=len}
  const inW=G.W[bid(Math.max(0,Math.min(SX-1,Math.floor(p.x))),Math.max(0,Math.min(SY-1,Math.floor(p.y+.2))),Math.max(0,Math.min(SZ-1,Math.floor(p.z))))]===12;p.vx=dx*SPEED*(inW?.6:1);p.vz=dz*SPEED*(inW?.6:1);
@@ -747,7 +748,7 @@ function hudUpdate(){const st=G.hearts+'|'+G.got+'|'+G.killed+'|'+G.combo;if(st!
  const p=G.p;let tgt=null,best=1e9,label='';for(const m of G.mobs){if(!m.alive||m.guard)continue;const d=Math.hypot(m.x-p.x,m.z-p.z);if(d<best){best=d;tgt=m;label='Моб'}}
  if(!tgt){const g=G.mobs.find(m=>m.guard&&m.alive);if(g){tgt=g;best=Math.hypot(g.x-p.x,g.z-p.z);label=g.golem?'Голем':'Страж'}else{tgt={x:G.portal.x+.5,z:G.portal.z};best=Math.hypot(tgt.x-p.x,tgt.z-p.z);label='Портал'}}
  const ddx=tgt.x-p.x,ddz=tgt.z-p.z,fx=-Math.sin(G.yaw),fz=-Math.cos(G.yaw),rx=Math.cos(G.yaw),rz=-Math.sin(G.yaw);const ang=Math.atan2(ddx*rx+ddz*rz,ddx*fx+ddz*fz);
- document.getElementById('arr').style.transform=`rotate(${ang}rad)`;const t=label+' · '+Math.round(best)+' м';if(t!==G.cmpT){G.cmpT=t;document.getElementById('cmpt').textContent=t}}
+ G.cmpAng=ang;document.getElementById('arr').style.transform=`rotate(${ang}rad)`;const t=label+' · '+Math.round(best)+' м';if(t!==G.cmpT){G.cmpT=t;document.getElementById('cmpt').textContent=t}}
 
 /* ----- бой ----- */
 function showQuiz(on){document.getElementById('quiz').hidden=!on;document.getElementById('g3').classList.toggle('quizon',on)}
@@ -761,7 +762,7 @@ function ask(){G.input='';G.busy=false;petHintClear();const r=G.retry.find(x=>x.
  document.getElementById('fb').textContent='';gq();petHintArm();
  if(!reminded&&Date.now()-sessionStart>20*60*1000){reminded=true;modal(`<h2>Ты играешь уже 20 минут!</h2><p>Отличная работа 💪 Мозгу и глазам нужен отдых. Сделай перерыв 5 минут — мобы подождут!</p>`,[{t:'Хорошо!'}])}}
 function gq(){document.getElementById('q').innerHTML=`${G.q[0]} × ${G.q[1]} = <span class="ans">${G.input||'?'}</span>`}
-function gAnswer(){if(G.busy||G.input==='')return;petHintClear();G.busy=true;const[a,b]=G.q,ok=+G.input===a*b,t=G.target,fb=document.getElementById('fb');record(a,b,ok);
+function gAnswer(){if(G.busy||G.input==='')return;petHintClear();G.busy=true;const[a,b]=G.q,ok=+G.input===a*b,t=G.target,fb=document.getElementById('fb');record(a,b,ok);if(G.vr)vrPulse(ok?.5:1,ok?60:250);
  if(ok){G.combo++;if(G.combo>S.bestCombo)S.bestCombo=G.combo;if(G.combo>=5)unlockAch('combo5');if(G.combo>=15)unlockAch('combo15');
   const gain=(t.chest?5:t.big?3:1)*(G.combo>=3?2:1);S.crystals+=gain;G.got+=gain;save();G.combo>=3&&G.combo%3===0?SFX.combo():SFX.ok();G.p.swing=.4;
   const praise=['Верно!','Отлично!','Супер!','Круто!','Точно!','Мощно!'];fb.className='fb ok';fb.textContent=praise[Math.floor(Math.random()*praise.length)]+' +'+gain+' 💎';
@@ -899,6 +900,87 @@ function screenSave(){stopGame();cur=null;const code=btoa(unescape(encodeURIComp
    modal(`<h2>Загрузить прогресс?</h2><p>Герой: <b>${esc(o.name||'?')}</b><br>Кристаллы: ${o.crystals} · Открыто островов: ${o.unlocked}</p><p style="color:#ffb547">Текущий прогресс на этом устройстве будет заменён.</p>`,
    [{t:'Да, загрузить',f:()=>{S=Object.assign(defaults(),o);save();SFX.win();toast('Прогресс загружен! 🎉');screenMap()}},{t:'Отмена',cls:'grey'}])}catch(e){SFX.bad();toast('Код не подходит. Проверь, что скопирован целиком.')}}}
 
+
+/* ===================== VR (Meta Quest) ===================== */
+function vrCanvasPlane(w,h,cw,ch){const c=document.createElement('canvas');c.width=cw;c.height=ch;const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthTest:false}));m.renderOrder=10;m.userData.cv=c;m.userData.tex=t;return m}
+function vrWrap(g,text,x,y,maxW,lh,maxLines){const words=String(text).split(/\s+/);let line='',n=0;for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){g.fillText(line,x,y+n*lh);n++;line=w;if(n>=(maxLines||9))return n}else line=t}if(line){g.fillText(line,x,y+n*lh);n++}return n}
+function vrSetup(R,sc){
+ const rig=new THREE.Group();sc.add(rig);rig.add(G.cam);G.rig=rig;R.xr.enabled=true;
+ // панель вопроса
+ const P=new THREE.Group();P.visible=false;rig.add(P);G.vrPanel=P;
+ const txt=vrCanvasPlane(1.0,.56,1024,576);txt.position.y=.3;P.add(txt);G.vrTxt=txt;
+ G.vrBtns=[];const keys=['1','2','3','4','5','6','7','8','9','del','0','ok'];
+ keys.forEach((d,k)=>{const c=document.createElement('canvas');c.width=128;c.height=96;const g=c.getContext('2d');
+  g.fillStyle=d==='ok'?'#43a047':d==='del'?'#d84343':'#6b7085';g.fillRect(0,0,128,96);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,86,128,10);g.fillRect(118,0,10,96);
+  g.fillStyle='#fff';g.font='bold 56px Rubik, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(d==='del'?'⌫':d==='ok'?'✔':d,64,46);
+  const t=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.BoxGeometry(.15,.11,.03),new THREE.MeshBasicMaterial({map:t}));
+  m.position.set(((k%3)-1)*.17,-.05-Math.floor(k/3)*.13,0);m.userData.d=d;P.add(m);G.vrBtns.push(m)});
+ // сообщение
+ const msg=vrCanvasPlane(1.1,.2,1024,190);msg.visible=false;rig.add(msg);G.vrMsg=msg;
+ // контроллеры
+ G.vrCtrl=[];const ray=new THREE.Raycaster(),tm=new THREE.Matrix4();G.vrRay=ray;G.vrTm=tm;
+ for(let i=0;i<2;i++){const c=R.xr.getController(i);rig.add(c);
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:'#ffd23f'}));line.scale.z=3;line.visible=false;c.add(line);c.userData.line=line;
+  c.addEventListener('connected',e=>{c.userData.src=e.data;c.userData.hand=e.data.handedness;const gr=G.vrGrip[i];if(gr){gr.userData.sword.visible=e.data.handedness!=='left';gr.userData.hud.visible=e.data.handedness==='left'}});
+  c.addEventListener('disconnected',()=>{c.userData.src=null});
+  c.addEventListener('selectstart',()=>vrSelect(c));G.vrCtrl.push(c)}
+ G.vrGrip=[];for(let i=0;i<2;i++){const gr=R.xr.getControllerGrip(i);rig.add(gr);
+  const h=new THREE.Mesh(new THREE.BoxGeometry(.04,.04,.12),new THREE.MeshLambertMaterial({color:'#333'}));gr.add(h);
+  const sw=SWORDS.find(w=>w.k===(S.sword||'iron'))||SWORDS[0],sg=new THREE.Group();
+  const bl=new THREE.Mesh(new THREE.BoxGeometry(.03,.02,.7),new THREE.MeshLambertMaterial({color:sw.c,emissive:new THREE.Color(sw.k==='fire'||sw.k==='diamond'?sw.c:'#000'),emissiveIntensity:.5}));bl.position.z=-.42;sg.add(bl);
+  const gd=new THREE.Mesh(new THREE.BoxGeometry(.16,.03,.03),new THREE.MeshLambertMaterial({color:'#ffd23f'}));gd.position.z=-.07;sg.add(gd);sg.visible=false;gr.add(sg);gr.userData.sword=sg;
+  const hud=vrCanvasPlane(.18,.09,512,256);hud.position.set(0,.06,.03);hud.rotation.x=-.9;hud.visible=false;gr.add(hud);gr.userData.hud=hud;G.vrGrip.push(gr)}
+ G.vrHudT=0;G.vrTxtT=0;
+ // кнопка входа
+ const b=document.getElementById('vrb');if(b&&navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok&&G&&G.rig===rig)b.hidden=false}).catch(()=>{});b.onclick=()=>vrStart()}}
+function vrStart(){if(!G||!navigator.xr||G.vr)return;navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']}).then(s=>{if(!G){s.end();return}
+ G.xrSession=s;G.renderer.xr.setReferenceSpaceType('local-floor');G.renderer.xr.setSession(s);G.vr=true;G.vrStart=Date.now();G.vrRem=false;G.banner=0;G.vrSnap=[0,0];G.vrBtnPrev={};
+ G.rig.rotation.set(0,G.p.face+Math.PI,0);G.vrCtrl.forEach(c=>c.userData.line.visible=true);s.addEventListener('end',vrExit);SFX.win()}).catch(e=>toast('VR не запустился: '+esc(e&&e.message||e)))}
+function vrExit(){if(!G)return;G.vr=false;G.xrSession=null;G.rig.position.set(0,0,0);G.rig.rotation.set(0,0,0);G.vrPanel.visible=false;G.vrMsg.visible=false;G.hero.grp.visible=true;G.onResize&&G.onResize()}
+function vrSources(){const out={};if(G.xrSession)for(const s of G.xrSession.inputSources)if(s.gamepad)out[s.handedness]=s;return out}
+function vrPulse(v,ms){if(!G||!G.xrSession)return;for(const s of G.xrSession.inputSources){try{const h=s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];h&&h.pulse(v,ms)}catch(e){}}}
+function vrInput(dt){const src=vrSources(),L=src.left,R=src.right;let f=0,s=0;
+ const ax=(g,i)=>g&&g.axes.length>i?g.axes[i]:0;const dz=v=>Math.abs(v)<.18?0:v;
+ if(L){s=dz(ax(L.gamepad,2));f=-dz(ax(L.gamepad,3))}
+ G.vrMove={f,s};
+ const cam=G.renderer.xr.getCamera(),d=new THREE.Vector3();cam.getWorldDirection(d);if(Math.hypot(d.x,d.z)>.1)G.yaw=Math.atan2(-d.x,-d.z);G.dragT=1;
+ if(R){const x=ax(R.gamepad,2);if(Math.abs(x)>.7&&!G.vrSnap[1]){G.rig.rotation.y+=x>0?-Math.PI/6:Math.PI/6;G.vrSnap[1]=1;beep(600,.03,'square',.02)}else if(Math.abs(x)<.3)G.vrSnap[1]=0;
+  const a=R.gamepad.buttons[4]&&R.gamepad.buttons[4].pressed;if(a&&!G.vrBtnPrev.a&&G.state==='play')G.jumpBuf=.2;G.vrBtnPrev.a=a;
+  const bb=R.gamepad.buttons[5]&&R.gamepad.buttons[5].pressed;if(bb&&!G.vrBtnPrev.b&&G.state==='play')usePotion();G.vrBtnPrev.b=bb}
+ if(L){const x=L.gamepad.buttons[4]&&L.gamepad.buttons[4].pressed;if(x&&!G.vrBtnPrev.x&&G.state==='play')G.jumpBuf=.2;G.vrBtnPrev.x=x}}
+function vrHeadPose(){const cam=G.renderer.xr.getCamera(),pos=new THREE.Vector3(),d=new THREE.Vector3();cam.getWorldPosition(pos);cam.getWorldDirection(d);d.y=0;d.normalize();return{pos,d}}
+function vrPlaceFront(obj,dist,dy){const{pos,d}=vrHeadPose(),w=pos.clone().addScaledVector(d,dist);w.y+=dy;G.rig.updateMatrixWorld();const loc=G.rig.worldToLocal(w.clone());obj.position.copy(loc);
+ obj.rotation.set(0,Math.atan2(-d.x,-d.z)-G.rig.rotation.y,0)}
+function vrSelect(c){if(!G||!G.vr)return;const hit=vrHit(c);if(!hit)return;const d=hit.userData.d;SFX.click();vrPulse(.3,30);hit.scale.set(.9,.9,.6);setTimeout(()=>hit.scale.set(1,1,1),120);
+ if(d==='ok'){if(modalBtn)modalBtn.click();else if(cur)cur.ok()}else if(modalBtn)return;else if(!cur)return;else if(d==='del')cur.back();else cur.press(d)}
+function vrHit(c){if(!G.vrPanel.visible)return null;G.vrTm.identity().extractRotation(c.matrixWorld);G.vrRay.ray.origin.setFromMatrixPosition(c.matrixWorld);G.vrRay.ray.direction.set(0,0,-1).applyMatrix4(G.vrTm);
+ const h=G.vrRay.intersectObjects(G.vrBtns,false)[0];return h?h.object:null}
+function vrDrawPanel(){const c=G.vrTxt.userData.cv,g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);g.fillStyle='rgba(24,27,40,.94)';g.fillRect(0,0,W,H);g.strokeStyle='#11131b';g.lineWidth=10;g.strokeRect(5,5,W-10,H-10);
+ const q=s=>{const e=document.querySelector(s);return e?e.textContent.trim():''};const hint=document.querySelector('#quiz .hint');const ph=document.getElementById('pethint');
+ g.textAlign='center';g.textBaseline='top';
+ if(hint){g.fillStyle='#ff9a9a';g.font='bold 40px Rubik, sans-serif';g.fillText('Ой! Правильный ответ:',W/2,30);const r=hint.querySelector('.r');g.fillStyle='#ffd23f';g.font='bold 80px Rubik, sans-serif';g.fillText(r?r.textContent:'',W/2,90);
+  const tip=hint.querySelector('.tip');g.fillStyle='#fff';g.font='32px Rubik, sans-serif';vrWrap(g,tip?tip.textContent:'',W/2,210,W-80,42,6);g.fillStyle='#7ed957';g.font='bold 34px Rubik, sans-serif';g.fillText('Нажми ✔, чтобы продолжить',W/2,H-60)}
+ else{g.fillStyle='#ffb547';g.font='bold 36px Rubik, sans-serif';vrWrap(g,q('#qlbl'),W/2,26,W-80,44,2);g.fillStyle='#ffd23f';g.font='bold 110px Rubik, sans-serif';g.fillText(q('#q').replace(/\s+/g,' '),W/2,130);
+  const fb=document.getElementById('fb');g.fillStyle=fb&&fb.className.includes('ok')?'#7ed957':'#ff7272';g.font='bold 40px Rubik, sans-serif';g.fillText(q('#fb'),W/2,268);
+  if(ph&&!ph.hidden){g.fillStyle='#fffbe8';g.fillRect(40,330,W-80,H-360);g.fillStyle='#8a5cd6';g.font='bold 28px Rubik, sans-serif';g.textAlign='left';g.fillText('🐾 Подсказка питомца:',60,344);g.fillStyle='#2b3044';g.font='30px Rubik, sans-serif';vrWrap(g,ph.querySelector('.bub')?ph.querySelector('.bub').textContent.replace(/^[^:]*:/,''):'',60,384,W-120,38,4);g.textAlign='center'}}
+ G.vrTxt.userData.tex.needsUpdate=true}
+function vrDrawHud(){const gr=G.vrGrip.find(x=>x.userData.hud.visible);if(!gr)return;const h=gr.userData.hud,c=h.userData.cv,g=c.getContext('2d');g.clearRect(0,0,512,256);g.fillStyle='rgba(17,19,27,.88)';g.fillRect(0,0,512,256);
+ g.font='bold 44px Rubik, sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillStyle='#ff4d5e';g.fillText('♥'.repeat(G.hearts),20,50);g.fillStyle='#555';g.fillText('♥'.repeat(5-G.hearts),20+G.hearts*30,50);
+ g.fillStyle='#7ff3ff';g.font='bold 36px Rubik, sans-serif';g.fillText('💎 +'+G.got,280,50);g.fillStyle='#fff';g.fillText('⚔ '+G.killed+'/'+G.total,20,120);
+ g.save();g.translate(430,170);g.rotate(G.cmpAng||0);g.fillStyle='#ffd23f';g.beginPath();g.moveTo(0,-50);g.lineTo(32,26);g.lineTo(-32,26);g.closePath();g.fill();g.restore();
+ g.fillStyle='#ffd23f';g.font='bold 30px Rubik, sans-serif';g.fillText(G.cmpT||'',20,200);if(S.potions)g.fillText('🧪 '+S.potions+' (кнопка B)',20,240);h.userData.tex.needsUpdate=true}
+function vrFrame(dt){const p=G.p;G.rig.position.set(p.x,p.y,p.z);G.hero.grp.visible=false;
+ const quiz=G.state==='quiz'||!!modalBtn&&!!document.querySelector('#quiz .hint');
+ if(quiz&&!G.vrPanel.visible){vrPlaceFront(G.vrPanel,.85,-.15);G.vrPanel.visible=true;G.vrTxtT=0}
+ if(!quiz)G.vrPanel.visible=false;
+ if(G.vrPanel.visible){G.vrTxtT-=dt;if(G.vrTxtT<=0){G.vrTxtT=.12;vrDrawPanel()}
+  const hov=new Set();G.vrCtrl.forEach(c=>{const h=vrHit(c);if(h)hov.add(h)});G.vrBtns.forEach(b=>b.material.color.set(hov.has(b)?'#ffe98a':'#ffffff'))}
+ const mt=document.getElementById('msg');const mtext=G.msgT>0&&mt?mt.textContent:'';
+ if(mtext&&mtext!==G.vrMsgTxt){G.vrMsgTxt=mtext;const c=G.vrMsg.userData.cv,g=c.getContext('2d');g.clearRect(0,0,1024,190);g.fillStyle='rgba(0,0,0,.8)';g.fillRect(0,0,1024,190);g.fillStyle='#fff';g.font='bold 44px Rubik, sans-serif';g.textAlign='center';g.textBaseline='top';vrWrap(g,mtext,512,30,960,56,3);G.vrMsg.userData.tex.needsUpdate=true;vrPlaceFront(G.vrMsg,1.6,.25);G.vrMsg.visible=true}
+ if(!mtext){G.vrMsg.visible=false;G.vrMsgTxt=''}
+ G.vrHudT-=dt;if(G.vrHudT<=0){G.vrHudT=.25;vrDrawHud()}
+ if(!G.vrRem&&Date.now()-G.vrStart>15*60*1000){G.vrRem=true;modal('<h2>15 минут в VR!</h2><p>Глазам нужен отдых. Сними шлем на 10 минут — а потом возвращайся! 👀</p>',[{t:'Хорошо'}])}}
 
 /* ===================== ИГРА ВДВОЁМ ===================== */
 let NET=null;
